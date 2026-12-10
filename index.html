@@ -22,49 +22,56 @@
 @font-face{font-family:'Playfair Display';font-style:normal;font-weight:600;font-display:swap;src:url(playfair-display-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Playfair Display';font-style:normal;font-weight:700;font-display:swap;src:url(playfair-display-latin-700-normal.woff2) format('woff2')}
 
-#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;align-content:center;background:#02050B;color:#EEE9DB;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none;transition:opacity .9s cubic-bezier(.4,0,.2,1) .1s,visibility 1s}
+#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;align-content:center;background:#02050B;color:#EEE9DB;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none;transition:opacity .85s cubic-bezier(.4,0,.2,1) .1s,visibility .95s}
 #splash.out{opacity:0;visibility:hidden;pointer-events:none}
-.sp-bg{position:absolute;inset:0;background:radial-gradient(85% 55% at 50% 42%,#142449 0%,#0A1428 48%,#02050B 100%);opacity:0;animation:spFade 1.6s ease .1s forwards}
+.sp-bg{position:absolute;inset:0;background:radial-gradient(85% 55% at 50% 42%,#142449 0%,#0A1428 48%,#02050B 100%);opacity:0;animation:spFade 1.4s ease .05s forwards}
 #spc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sp-rays{position:absolute;left:50%;top:41%;width:160vmax;height:160vmax;transform:translate(-50%,-50%);background:repeating-conic-gradient(from 0deg,rgba(214,182,112,.06) 0deg 1.6deg,rgba(214,182,112,0) 2.6deg 9deg);-webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.5) 8%,rgba(0,0,0,.12) 18%,transparent 28%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.5) 8%,rgba(0,0,0,.12) 18%,transparent 28%);filter:blur(2px);opacity:0;transition:opacity 2.4s ease;animation:spSpin 60s linear infinite}
+/* raios: camada pequena, sem blur (só máscara + giro no compositor) */
+.sp-rays{--r:min(190vw,820px);position:absolute;left:50%;top:41%;width:var(--r);height:var(--r);margin:calc(var(--r) / -2) 0 0 calc(var(--r) / -2);background:repeating-conic-gradient(from 0deg,rgba(214,182,112,.055) 0deg 1.6deg,rgba(214,182,112,0) 2.8deg 9deg);-webkit-mask:radial-gradient(closest-side,#000 0%,rgba(0,0,0,.5) 14%,rgba(0,0,0,.14) 38%,transparent 70%);mask:radial-gradient(closest-side,#000 0%,rgba(0,0,0,.5) 14%,rgba(0,0,0,.14) 38%,transparent 70%);opacity:0;transition:opacity 2.2s ease;animation:spSpin 80s linear infinite;will-change:transform}
 #splash.compoe .sp-rays{opacity:1}
 .sp-stage{perspective:1100px;perspective-origin:50% 45%;width:min(78vw,450px);aspect-ratio:640/449;position:relative;margin-top:-6vh;z-index:2}
 .sp-cam,.sp-tilt{position:absolute;inset:0;transform-style:preserve-3d}
-.sp-cam{transform:rotateX(10deg) rotateY(-12deg) translateZ(-40px);transition:transform 3.6s cubic-bezier(.22,.61,.36,1)}#splash.voo .sp-cam{transform:none}
-.sp-tilt{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.sp-obj{position:absolute;inset:0;transform-style:preserve-3d;opacity:0;transition:opacity .45s ease}#splash.solido .sp-obj{opacity:1;animation:spOrbit 9s cubic-bezier(.45,0,.55,1) .2s infinite}
+.sp-tilt{transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.sp-obj{position:absolute;inset:0;transform-style:preserve-3d;opacity:0;transition:opacity .6s cubic-bezier(.4,0,.2,1)}#splash.solido .sp-obj{opacity:1;animation:spOrbit 10s cubic-bezier(.45,0,.55,1) .6s infinite}
 .sp-obj img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-backface-visibility:visible;backface-visibility:visible}
-.sp-front{transform:translateZ(.5px);filter:drop-shadow(0 0 1px rgba(255,236,190,.45)) brightness(1.05)}
-.sp-sheen{position:absolute;inset:0;transform:translateZ(1px);-webkit-mask:var(--mono) center/contain no-repeat;mask:var(--mono) center/contain no-repeat;background:linear-gradient(110deg,transparent 30%,rgba(255,252,236,0) 43%,rgba(255,252,236,.85) 50%,rgba(255,252,236,0) 57%,transparent 70%);background-size:320% 100%;background-position:130% 0;mix-blend-mode:screen}
-#splash.solido .sp-sheen{animation:spSheen 1.9s cubic-bezier(.45,0,.2,1) .35s forwards}
-.sp-letters{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;-webkit-mask:radial-gradient(closest-side,#000 70%,transparent 100%) 50% 62%/0% 0% no-repeat;mask:radial-gradient(closest-side,#000 70%,transparent 100%) 50% 62%/0% 0% no-repeat;filter:brightness(1.6) blur(2px);transition:-webkit-mask-size 1.5s cubic-bezier(.22,.61,.36,1),mask-size 1.5s cubic-bezier(.22,.61,.36,1),opacity .5s ease,filter 1.6s ease}
-#splash.compoe .sp-letters{opacity:1;-webkit-mask-size:330% 330%;mask-size:330% 330%;filter:none}#splash.solido .sp-letters,#splash.solido .sp-bird{opacity:0;transition:opacity .45s ease .05s}
+#splash.nobake .sp-obj img[data-monob]{filter:brightness(.6) sepia(.15)}
+.sp-front{transform:translateZ(.5px)}
+.sp-sheen{position:absolute;inset:0;overflow:hidden;transform:translateZ(1px);-webkit-mask:var(--mono) center/contain no-repeat;mask:var(--mono) center/contain no-repeat;pointer-events:none}
+.sp-sheen i{position:absolute;top:0;bottom:0;left:-55%;width:55%;background:linear-gradient(105deg,rgba(255,248,226,0) 22%,rgba(255,248,226,.38) 50%,rgba(255,248,226,0) 78%);will-change:transform}
+#splash.solido .sp-sheen i{animation:spSheen 1.7s cubic-bezier(.45,0,.2,1) .5s forwards}
+.sp-letters{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:scale(.93);transform-origin:43% 62%;transition:opacity 1s cubic-bezier(.22,.61,.36,1),transform 1.4s cubic-bezier(.16,1,.3,1);will-change:transform,opacity}
+#splash.compoe .sp-letters{opacity:1;transform:none}
+.sp-ring{position:absolute;left:42.9%;top:62%;width:150%;aspect-ratio:1;margin:-75% 0 0 -75%;border-radius:50%;background:radial-gradient(closest-side,rgba(240,212,148,0) 40%,rgba(240,212,148,.07) 56%,rgba(240,212,148,.2) 66%,rgba(240,212,148,.06) 76%,rgba(240,212,148,0) 88%);opacity:0;transform:scale(.04);pointer-events:none;will-change:transform,opacity}
+#splash.compoe .sp-ring{animation:spRing 1.5s cubic-bezier(.16,1,.3,1) forwards}
+#splash.solido .sp-letters,#splash.solido .sp-bird{opacity:0;transition:opacity .25s linear .6s}
 .sp-bird{position:absolute;transform-style:preserve-3d;transform-origin:50% 62%;will-change:transform,opacity;opacity:0}
-.sp-bird>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-backface-visibility:visible;backface-visibility:visible;will-change:filter;transform-origin:50% 96%}.sp-wing{position:absolute}.sp-wing .fe{position:absolute;inset:0;width:100%;height:100%;will-change:transform;-webkit-backface-visibility:visible;backface-visibility:visible}.sp-wing.far{filter:brightness(.48) saturate(.85)}.sp-bird.dobrou .sp-wing,.sp-bird.dobrou .sp-legs{opacity:0;transition:opacity .2s}.sp-legs{position:absolute;will-change:transform}
-.sp-floor{width:min(58vw,330px);height:28px;margin-top:1.6vh;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),rgba(0,0,0,0));opacity:0;transform:scaleX(.2);transition:opacity 1.2s ease,transform 1.6s cubic-bezier(.22,.61,.36,1);z-index:1}#splash.compoe .sp-floor{opacity:1;transform:none}
+.sp-bird>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-backface-visibility:visible;backface-visibility:visible;transform-origin:50% 96%}.sp-wing{position:absolute;transition:opacity .3s ease .12s}.sp-wing .fe{position:absolute;inset:0;width:100%;height:100%;will-change:transform;-webkit-backface-visibility:visible;backface-visibility:visible}.sp-wing.far{filter:brightness(.48) saturate(.85)}.sp-legs{position:absolute;will-change:transform;transition:opacity .3s ease .12s}
+.sp-bird>img.sp-full{opacity:0;transition:opacity .28s ease}.sp-bird.dobrou .sp-full{opacity:1}.sp-bird.dobrou .sp-wing,.sp-bird.dobrou .sp-legs{opacity:0}
+.sp-floor{width:min(58vw,330px);height:28px;margin-top:1.6vh;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),rgba(0,0,0,0));opacity:0;transform:scaleX(.2);transition:opacity 1.1s ease,transform 1.5s cubic-bezier(.16,1,.3,1);z-index:1}#splash.pousa .sp-floor{opacity:1;transform:none}
 .sp-word{margin-top:3vh;text-align:center;z-index:2}
 .sp-word b{display:block;font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:clamp(30px,8.6vw,48px);letter-spacing:.05em;white-space:nowrap}
-.sp-word b span{display:inline-block;background:linear-gradient(180deg,#FBEFC9 0%,#D9B86E 50%,#8C6A2A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;filter:blur(8px);transform:translateY(10px)}
-#splash.titulo .sp-word b span{animation:spLetter 1.1s cubic-bezier(.22,.61,.36,1) calc(var(--i) * .045s) forwards}
-.sp-word i{display:block;height:1px;width:0;margin:12px auto 10px;background:linear-gradient(90deg,transparent,#E9CF8E,transparent);box-shadow:0 0 10px rgba(233,207,142,.7)}
-#splash.titulo .sp-word i{animation:spLine 1.4s cubic-bezier(.65,0,.35,1) .55s forwards}
-.sp-word>span{display:inline-block;font-size:11px;text-transform:uppercase;color:#AEB5C4;letter-spacing:1em;opacity:0}
-#splash.titulo .sp-word>span{animation:spTag 1.6s cubic-bezier(.22,.61,.36,1) .75s forwards}
+.sp-word b span{display:inline-block;background:linear-gradient(180deg,#FBEFC9 0%,#D9B86E 50%,#8C6A2A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;transform:translateY(14px)}
+#splash.titulo .sp-word b span{animation:spLetter 1s cubic-bezier(.16,1,.3,1) calc(var(--i) * .042s) forwards}
+.sp-word i{display:block;height:1px;width:min(58vw,280px);margin:12px auto 10px;background:linear-gradient(90deg,transparent,#E9CF8E,transparent);box-shadow:0 0 10px rgba(233,207,142,.7);transform:scaleX(0)}
+#splash.titulo .sp-word i{animation:spLine 1.3s cubic-bezier(.65,0,.35,1) .45s forwards}
+.sp-word>span{display:inline-block;font-size:11px;text-transform:uppercase;color:#AEB5C4;letter-spacing:.42em;opacity:0;transform:translateY(6px)}
+#splash.titulo .sp-word>span{animation:spTag 1.2s cubic-bezier(.16,1,.3,1) .7s forwards}
 .sp-tap{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));font-size:11.5px;color:#7F889B;letter-spacing:.14em;text-transform:lowercase;opacity:0}
-#splash.titulo .sp-tap{animation:spTapIn .8s ease 1.6s forwards}
-#splash.out .sp-tilt{animation:spOut .9s cubic-bezier(.55,0,.75,.3) forwards}#splash.out .sp-word{transition:opacity .45s,transform .7s;opacity:0;transform:translateY(-10px)}
+#splash.titulo .sp-tap{animation:spTapIn .8s ease 1.5s forwards}
+#splash.out .sp-tilt{animation:spOut .85s cubic-bezier(.55,0,.75,.3) forwards}#splash.out .sp-word{transition:opacity .4s,transform .7s;opacity:0;transform:translateY(-10px)}
 body.app-in main,body.app-in nav.tabs,body.app-in .top{animation:appIn .9s cubic-bezier(.22,.61,.36,1) both}
 @keyframes appIn{from{opacity:0;transform:scale(.975) translateY(8px)}to{opacity:1;transform:none}}
 @keyframes spFade{to{opacity:1}}
-@keyframes spSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-@keyframes spOrbit{0%,100%{transform:none}25%{transform:rotateY(-14deg) rotateX(4deg)}75%{transform:rotateY(14deg) rotateX(-2deg)}}
-@keyframes spOut{to{opacity:0;transform:translateZ(260px) scale(1.08);filter:blur(3px)}}
-@keyframes spSheen{from{background-position:130% 0}to{background-position:-40% 0}}
-@keyframes spLetter{to{opacity:1;filter:none;transform:none}}
-@keyframes spLine{to{width:min(58vw,280px)}}
-@keyframes spTag{to{opacity:1;letter-spacing:.42em}}
+@keyframes spSpin{to{transform:rotate(360deg)}}
+@keyframes spOrbit{0%,100%{transform:none}25%{transform:rotateY(-13deg) rotateX(4deg)}75%{transform:rotateY(13deg) rotateX(-2deg)}}
+@keyframes spOut{to{transform:translateZ(240px) scale(1.06)}}
+@keyframes spSheen{to{transform:translateX(300%)}}
+@keyframes spRing{0%{opacity:0;transform:scale(.04)}12%{opacity:1}100%{opacity:0;transform:scale(1)}}
+@keyframes spLetter{to{opacity:1;transform:none}}
+@keyframes spLine{to{transform:scaleX(1)}}
+@keyframes spTag{to{opacity:1;transform:none}}
 @keyframes spTapIn{to{opacity:.9}}
-@media(prefers-reduced-motion:reduce){.sp-cam{transform:none;transition:none}.sp-obj{opacity:1!important;animation:none!important}.sp-letters,.sp-bird,.sp-rays{display:none}.sp-bg{animation:none;opacity:1}.sp-floor{opacity:1;transform:none}.sp-word b span,.sp-word>span,.sp-tap{animation:none!important;opacity:1;filter:none;transform:none;letter-spacing:.42em}.sp-word i{animation:none!important;width:min(58vw,280px)}}
+@media(prefers-reduced-motion:reduce){.sp-obj{opacity:1!important;animation:none!important}.sp-letters,.sp-bird,.sp-rays,.sp-ring{display:none}.sp-bg{animation:none;opacity:1}.sp-floor{opacity:1;transform:none}.sp-word b span,.sp-word>span,.sp-tap,.sp-word i{animation:none!important;opacity:1;transform:none}}
 /* VOICE: livro-caixa de uma casa de crédito discreta — sóbrio, exato, sem enfeite
    IDEA: o caderno de cobrança do dia; a capa é azul-naval com o cardeal dourado
    PICTURE: o número "a receber hoje" grande, e a fila de cobrança logo abaixo
@@ -173,7 +180,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .welcome{max-width:560px;margin:8px auto 0;text-align:center}.welcome img{width:96px;height:96px;border-radius:22px;margin:6px auto 14px;display:block}.welcome h2{font-family:"Playfair Display",serif;font-size:28px;margin:0 0 8px}.welcome .opts{display:grid;gap:10px;margin:20px 0}.filebtn{position:relative;overflow:hidden}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 .banner{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:12px;display:none}
 .search{flex:1 1 220px;max-width:340px}
-.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
+.sched tr.vedit{cursor:pointer}.sched tr.vedit:active td{background:rgba(255,255,255,.04)}.sched .valt{color:var(--gold,#c9a96a);font-size:.85em}.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
 .check{display:flex;gap:8px;align-items:center;font-weight:600;color:var(--ink)}.check input{width:22px;min-height:22px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}table.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;padding:12px 2px;border-bottom:1px solid var(--line)}table.stack td{display:block;border:0;padding:0;text-align:start;font-size:14px;font-variant-numeric:tabular-nums}table.stack td::before{content:attr(data-l);display:block;font-size:11px;font-weight:500;color:var(--mut);margin-bottom:1px}table.stack td:first-child{grid-column:1/-1;font-family:'Playfair Display',serif;font-size:17px;font-weight:600}table.stack td:first-child::before{display:none}table.stack td:empty{display:none}}
 </style>
@@ -181,9 +188,9 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 <body>
 <div id="splash" aria-label="Tavares &amp; Co. — Microcrédito Urbano" role="img">
  <div class="sp-bg"></div><canvas id="spc"></canvas><div class="sp-rays"></div>
- <div class="sp-stage"><div class="sp-cam"><div class="sp-tilt"><div class="sp-obj"><img data-mono alt="" style="transform:translateZ(-0.95px);filter:brightness(0.820) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-1.90px);filter:brightness(0.798) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-2.85px);filter:brightness(0.776) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-3.80px);filter:brightness(0.754) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-4.75px);filter:brightness(0.732) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-5.70px);filter:brightness(0.710) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-6.65px);filter:brightness(0.688) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-7.60px);filter:brightness(0.666) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-8.55px);filter:brightness(0.644) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-9.50px);filter:brightness(0.622) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-10.45px);filter:brightness(0.600) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-11.40px);filter:brightness(0.578) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-12.35px);filter:brightness(0.556) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-13.30px);filter:brightness(0.534) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-14.25px);filter:brightness(0.512) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-15.20px);filter:brightness(0.490) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-16.15px);filter:brightness(0.468) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-17.10px);filter:brightness(0.446) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-18.05px);filter:brightness(0.424) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-19.00px);filter:brightness(0.402) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-19.95px);filter:brightness(0.380) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-20.90px);filter:brightness(0.358) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-21.85px);filter:brightness(0.336) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-22.80px);filter:brightness(0.314) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-23.75px);filter:brightness(0.292) sepia(.15)"><img data-mono alt="" style="transform:translateZ(-24.70px);filter:brightness(0.270) sepia(.15)"><img class="sp-front" data-mono alt=""><div class="sp-sheen"></div></div>
-  <img class="sp-letters" data-let alt="">
-  <div class="sp-bird" style="left:14.219%;top:0.000%;width:57.344%;height:100.000%"><div class="sp-wing far" style="left:23.706%;top:33.853%;width:50.954%;height:38.085%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"></div><img class="sp-legs" data-legs alt="" style="left:44.959%;top:70.156%;width:39.510%;height:14.254%;transform-origin:30.34% 7.81%"><img class="sp-body" data-body alt=""><div class="sp-wing near" style="left:23.706%;top:33.853%;width:50.954%;height:38.085%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.56)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.67)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.78)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.89)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(1.00)"></div></div>
+ <div class="sp-stage"><div class="sp-cam"><div class="sp-tilt"><div class="sp-obj"><img data-monob alt="" style="transform:translateZ(-26.0px)"><img data-monob alt="" style="transform:translateZ(-23.4px)"><img data-monob alt="" style="transform:translateZ(-20.8px)"><img data-monob alt="" style="transform:translateZ(-18.2px)"><img data-monob alt="" style="transform:translateZ(-15.6px)"><img data-monob alt="" style="transform:translateZ(-13.0px)"><img data-monob alt="" style="transform:translateZ(-10.4px)"><img data-monob alt="" style="transform:translateZ(-7.8px)"><img data-monob alt="" style="transform:translateZ(-5.2px)"><img data-monob alt="" style="transform:translateZ(-2.6px)"><img class="sp-front" data-mono alt=""><div class="sp-sheen"><i></i></div></div>
+  <img class="sp-letters" data-let alt=""><div class="sp-ring"></div>
+  <div class="sp-bird" style="left:14.219%;top:0.000%;width:57.344%;height:100.000%"><div class="sp-wing far" style="left:23.706%;top:33.853%;width:50.954%;height:38.085%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%"></div><img class="sp-legs" data-legs alt="" style="left:44.959%;top:70.156%;width:39.510%;height:14.254%;transform-origin:30.34% 7.81%"><img class="sp-body" data-body alt=""><div class="sp-wing near" style="left:23.706%;top:33.853%;width:50.954%;height:38.085%"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.56)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.67)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.78)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(0.89)"><img data-wing alt="" class="fe" style="transform-origin:89.84% 11.70%;filter:brightness(1.00)"></div><img class="sp-full" alt=""></div>
  </div></div></div>
  <div class="sp-floor"></div>
  <div class="sp-word"><b><span style="--i:0">T</span><span style="--i:1">a</span><span style="--i:2">v</span><span style="--i:3">a</span><span style="--i:4">r</span><span style="--i:5">e</span><span style="--i:6">s</span><span style="--i:7">&nbsp;</span><span style="--i:8">&amp;</span><span style="--i:9">&nbsp;</span><span style="--i:10">C</span><span style="--i:11">o</span><span style="--i:12">.</span></b><i></i><span>Microcrédito Urbano</span></div>
@@ -212,91 +219,108 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 <script>
 (() => { let off = false; try { off = localStorage.getItem('tv-splash') === 'off'; } catch (e) {}
   const sp = document.getElementById('splash'); if (!sp) return; if (off) { sp.remove(); return; }
-  const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cv = document.getElementById('spc'), ctx = cv.getContext('2d'), stage = sp.querySelector('.sp-stage'), bird = sp.querySelector('.sp-bird'), bimg = bird.querySelector('.sp-body');
+  /* Abertura v2 — o cardeal vem do fundo, pousa entre o T e o C, as letras acendem e a marca vira objeto sólido.
+     Tudo que se move por quadro é só transform/opacity (roda no compositor do iPhone); nada de filtro animado nem leitura de layout no laço. */
+  const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches, q = s => sp.querySelector(s);
+  const cv = q('#spc'), ctx = cv.getContext('2d'), stage = q('.sp-stage'), bird = q('.sp-bird'), bimg = q('.sp-body'), full = q('.sp-full'), legs = q('.sp-legs'), front = q('.sp-front');
+  if (window.SP_BIRD) full.src = window.SP_BIRD;
   let W, H, D, SR, raf, vivo = true;
-  const tam = () => { D = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; ctx.setTransform(D, 0, 0, D, 0, 0); SR = stage.getBoundingClientRect(); };
+  const tam = () => { D = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); ctx.setTransform(D, 0, 0, D, 0, 0); SR = stage.getBoundingClientRect(); };
   tam(); addEventListener('resize', tam);
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  // poeira em profundidade (dá a sensação de avanço pelo espaço)
-  const N = reduz ? 0 : 120, dust = [];
-  const nova = (z) => ({ x: (Math.random() - .5) * 2.4, y: (Math.random() - .5) * 2.4, z: z ?? Math.random() * .95 + .05, s: .5 + Math.random() * 1.2, h: Math.random() < .25 });
+  const bez = (x1, y1, x2, y2) => t => { let u = t; for (let i = 0; i < 8; i++) { const m = 1 - u, x = 3 * m * m * u * x1 + 3 * m * u * u * x2 + u * u * u - t, dx = 3 * m * m * x1 + 6 * m * u * (x2 - x1) + 3 * u * u * (1 - x2); if (Math.abs(x) < 1e-5 || !dx) break; u = cl(u - x / dx, 0, 1); } const m = 1 - u; return 3 * m * m * u * y1 + 3 * m * u * u * y2 + u * u * u; };
+  // extrusão 3D: 10 camadas com tom escurecido "assado" uma vez num canvas (antes eram 28 camadas com filtro)
+  (async () => { const backs = [...sp.querySelectorAll('img[data-monob]')];
+    try { const im = new Image(); im.src = front.src || window.MONO; await im.decode(); const mk = (a) => new Promise((ok, no) => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d');
+        g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(34,22,6,${a})`; g.fillRect(0, 0, c.width, c.height); c.toBlob(b => b ? ok(URL.createObjectURL(b)) : no(), 'image/png'); });
+      const [u1, u2] = await Promise.all([mk(.34), mk(.56)]); backs.forEach((el, i) => el.src = i < backs.length / 2 ? u2 : u1);
+    } catch (e) { sp.classList.add('nobake'); backs.forEach(el => el.src = front.src); } })();
+  // poeira dourada em profundidade: sprites pré-desenhados (um drawImage por partícula)
+  const spr = (r, cor) => { const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, `rgba(${cor},1)`); gr.addColorStop(.28, `rgba(${cor},.75)`); gr.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c; };
+  const SG = spr(12, '246,222,166'), SB = spr(12, '176,188,216');
+  const GLOW = (() => { const r = 128, c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, 'rgba(232,200,128,.22)'); gr.addColorStop(.45, 'rgba(201,169,104,.075)'); gr.addColorStop(1, 'rgba(201,169,104,0)'); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c; })();
+  const N = reduz ? 0 : 96, dust = [];
+  const nova = z => ({ x: (Math.random() - .5) * 2.4, y: (Math.random() - .5) * 2.4, z: z ?? Math.random() * .95 + .05, s: .5 + Math.random() * 1.2, h: Math.random() < .28 });
   for (let k = 0; k < N; k++) dust.push(nova());
-  const T0 = performance.now() + 250, DUR = 3900; let chegou = false, speed = 1, trail = [], last = performance.now();
-  const NE = [...sp.querySelectorAll('.sp-wing.near .fe')].reverse(), FE = [...sp.querySelectorAll('.sp-wing.far .fe')].reverse(), legs = sp.querySelector('.sp-legs');
+  // voo: trajetória desenhada na TELA e escala geométrica (zoom percebido constante) — sem o "parado lá no fundo" de antes
+  const DUR = 2.75, S0 = .085, PERS = 1100;
+  const PTS = [[-.72, -.98], [-.42, .8], [-.36, -.46], [0, 0]];
+  const B = (u) => { const m = 1 - u; return [0, 1].map(i => m * m * m * PTS[0][i] + 3 * m * m * u * PTS[1][i] + 3 * m * u * u * PTS[2][i] + u * u * u * PTS[3][i]); };
+  const eP = bez(.38, 0, .2, 1), eS = bez(.45, 0, .22, 1);
+  const NE = [...sp.querySelectorAll('.sp-wing.near .fe')].reverse(), FE = [...sp.querySelectorAll('.sp-wing.far .fe')].reverse();
   // molas: cada pena segue a anterior com atraso (asa flexível); corpo reage à batida (sustentação)
   const mola = (k, z) => ({ x: 0, v: 0, k, c: 2 * Math.sqrt(k) * z });
   const step = (m, alvo, dt) => { m.v += (m.k * (alvo - m.x) - m.c * m.v) * dt; m.x += m.v * dt; return m.x; };
   const pn = NE.map((_, i) => Object.assign(mola(320 - i * 45, .62), { x: 55 })), pf = FE.map((_, i) => Object.assign(mola(240 - i * 35, .6), { x: 50 }));
-  const base = Object.assign(mola(420, .7), { x: 60 }), corpo = mola(60, .55), perna = Object.assign(mola(140, .5), { x: 38 }), roll = mola(30, .8), pit = mola(40, .8), yawM = mola(30, .9);
-  // roteiro de batidas: rajadas e planeios, com frequência que cai ao se aproximar
-  const ROT = [[0, 1.05, 3.6, 46, 58], [1.05, 1.45, 0, 0, 68], [1.45, 2.3, 3.0, 44, 60], [2.3, 2.85, 0, 0, 74], [2.85, 3.62, 2.1, 52, 70], [3.62, 3.9, 0, 0, 104]];
+  const base = Object.assign(mola(420, .72), { x: 60 }), corpo = mola(60, .6), perna = Object.assign(mola(140, .55), { x: 38 }), roll = mola(26, .85), pit = mola(34, .85), yawM = Object.assign(mola(26, .9), { x: -26 });
+  // roteiro de batidas: rajada, planeio, rajada, planeio, batidas de frenagem e asas abertas no pouso
+  const ROT = [[0, .85, 3.8, 44, 58], [.85, 1.2, 0, 0, 66], [1.2, 1.9, 3.2, 44, 60], [1.9, 2.25, 0, 0, 72], [2.25, 2.6, 2.6, 54, 72], [2.6, 99, 0, 0, 100]];
   let fase = 0, prevA = 60;
   const onda = f => f < .4 ? Math.cos(Math.PI * f / .4) : -Math.cos(Math.PI * (f - .4) / .6); // descida rápida, subida lenta
   const alvoAsa = (tau, dt) => { const r = ROT.find(x => tau >= x[0] && tau < x[1]) || ROT[ROT.length - 1];
     if (r[2]) { fase += r[2] * dt; return r[4] + r[3] * onda(fase % 1); } fase = 0; return r[4] + 3 * Math.sin(tau * 5); };
-  const P3 = (p, t) => { const m = 1 - t; return [0, 1, 2].map(i => m * m * m * p[0][i] + 3 * m * m * t * p[1][i] + 3 * m * t * t * p[2][i] + t * t * t * p[3][i]); };
-  const K = () => [[-1.05, -1.0, -3600], [-1.0, .7, -2200], [-.6, -.55, -620], [0, 0, 0]].map(([x, y, z]) => [x * SR.width, y * SR.height, z]);
-  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  let foldT = 0;
-  const pintaAsas = (sc0) => { const ext = cl(base.x / 95, 0, 1.15);
-    NE.forEach((el, i) => { const a = pn[i].x - i * 12 * ext, sc = (1 + .34 * ext) * (1 - i * .055) * sc0; el.style.transform = `rotate(${a.toFixed(2)}deg) scale(${sc.toFixed(3)})`; });
-    FE.forEach((el, i) => { const a = pf[i].x - 8 - i * 11 * ext, sc = (1 + .28 * ext) * (1 - i * .06) * .93 * sc0; el.style.transform = `translate(-6%,-7%) rotate(${a.toFixed(2)}deg) scale(${sc.toFixed(3)})`; }); };
+  const pintaAsas = () => { const ext = cl(base.x / 95, 0, 1.15);
+    NE.forEach((el, i) => { const a = pn[i].x - i * 12 * ext, sc = (1 + .34 * ext) * (1 - i * .055); el.style.transform = `rotate(${a.toFixed(2)}deg) scale(${sc.toFixed(3)})`; });
+    FE.forEach((el, i) => { const a = pf[i].x - 8 - i * 11 * ext, sc = (1 + .28 * ext) * (1 - i * .06) * .93; el.style.transform = `translate(-6%,-7%) rotate(${a.toFixed(2)}deg) scale(${sc.toFixed(3)})`; }); };
+  let T0 = null, chegou = 0, foldT = 0, last = performance.now(), speed = .35, trail = [], marcas = {};
+  const marca = (k, fn) => { if (!marcas[k]) { marcas[k] = 1; fn(); } };
   const quadro = now => {
-    if (!vivo) return; const dt = Math.min(.034, (now - last) / 1000); last = now;
-    const tt = (now - T0) / DUR, t = cl(tt, 0, 1), tau = (now - T0) / 1000;
+    if (!vivo) return; const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now;
+    const w = SR.width, h = SR.height, ox = SR.left + w * .5, oy = SR.top + h * .45, bx = -.07109 * w, by = .17 * h; // origem da perspectiva e do cardeal
+    const tau = T0 == null ? -1 : (now - T0) / 1000, t = cl(tau / DUR, 0, 1);
     ctx.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = SR.top + SR.height * .5, F = Math.min(W, H) * .55;
-    speed = chegou ? mix(speed, .06, .02) : mix(speed, 1, .05); ctx.globalCompositeOperation = 'lighter';
-    for (const d of dust) { d.z -= .0032 * speed; if (d.z < .03) Object.assign(d, nova(1));
-      const sx = cx + d.x / d.z * F * .5, sy = cy + d.y / d.z * F * .5, r = d.s / Math.max(d.z, .12) * .55, a = cl((1 - d.z) * 1.1, 0, 1) * (d.h ? .9 : .45);
-      if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
-      ctx.fillStyle = d.h ? `rgba(240,214,156,${a})` : `rgba(170,182,210,${a * .7})`; ctx.beginPath(); ctx.arc(sx, sy, Math.min(r, 2.4), 0, 7); ctx.fill(); }
-    if (tt >= 0 && !chegou) {
-      // asas
+    const cx = W / 2, cy = SR.top + h * .5, F = Math.min(W, H) * .55;
+    speed = chegou ? mix(speed, .06, .025) : mix(speed, 1, .04); ctx.globalCompositeOperation = 'lighter';
+    for (const d of dust) { d.z -= .0032 * speed * dt * 60; if (d.z < .03) Object.assign(d, nova(1));
+      const sx = cx + d.x / d.z * F * .5, sy = cy + d.y / d.z * F * .5; if (sx < -10 || sx > W + 10 || sy < -10 || sy > H + 10) continue;
+      const r = cl(d.s / Math.max(d.z, .12) * 1.5, 1.2, 6.5); ctx.globalAlpha = cl((1 - d.z) * 1.1, 0, 1) * (d.h ? .95 : .4); ctx.drawImage(d.h ? SG : SB, sx - r, sy - r, r * 2, r * 2); }
+    ctx.globalAlpha = 1;
+    if (tau >= 0 && !chegou) {
       const alvo = alvoAsa(tau, dt); step(base, alvo, dt);
       pn.forEach((m, i) => step(m, i ? pn[i - 1].x : base.x, dt)); pf.forEach((m, i) => step(m, i ? pf[i - 1].x : base.x * .92, dt));
-      const dA = (base.x - prevA) / Math.max(dt, 1e-3); prevA = base.x;
-      // sustentação: na descida da asa o corpo sobe
-      step(corpo, dA < 0 ? Math.min(14, -dA * .045) : 0, dt);
-      // pernas recolhidas no voo, estendidas para o pouso
-      step(perna, tau > 3.05 ? -6 : 38, dt);
-      pintaAsas(1); legs.style.transform = `rotate(${perna.x.toFixed(2)}deg) scale(${(1 - .25 * cl(perna.x / 38, 0, 1)).toFixed(3)})`;
-      // trajeto
-      const u = ease(t), P = K(), q = P3(P, u), q2 = P3(P, Math.min(1, u + .004)), v = [q2[0] - q[0], q2[1] - q[1], q2[2] - q[2]], vl = Math.hypot(...v) + 1e-6;
-      const sway = (1 - sst(.7, 1, t)) * (Math.sin(tau * 1.7) * 14 + Math.sin(tau * 2.9 + 1) * 7);
-      step(yawM, -34 * cl(v[2] / vl, 0, 1) + 9 * cl(v[0] / vl, -1, 1), dt);
-      step(roll, cl(Math.cos(tau * 1.7) * 14 * (1 - sst(.7, 1, t)), -18, 18), dt);
+      const dA = (base.x - prevA) / dt; prevA = base.x;
+      step(corpo, dA < 0 ? Math.min(12, -dA * .04) : 0, dt); // na descida da asa o corpo sobe
+      step(perna, tau > DUR - .6 ? -6 : 38, dt);
+      pintaAsas(); legs.style.transform = `rotate(${perna.x.toFixed(2)}deg) scale(${(1 - .25 * cl(perna.x / 38, 0, 1)).toFixed(3)})`;
+      const up = eP(t), us = eS(t), s = Math.pow(S0, 1 - us), p = B(up), p2 = B(Math.min(1, up + .01));
+      const vx = (p2[0] - p[0]) * w, vy = (p2[1] - p[1]) * h, vl = Math.hypot(vx, vy) + 1e-6, fim = sst(.88, 1, t), vivo3 = 1 - fim;
+      step(yawM, -26 * (1 - sst(.45, .95, t)) + 7 * Math.sin(tau * 1.3) * (1 - sst(.5, .9, t)), dt);
+      step(roll, cl(-vx / vl * 6 + Math.cos(tau * 1.7) * 9 * (1 - sst(.6, .9, t)), -16, 16), dt);
       const flare = sst(.8, .95, t) * (1 - sst(.97, 1, t));
-      step(pit, cl(Math.atan2(v[1], Math.abs(v[0]) + Math.abs(v[2]) * .35 + 1e-6) * 57.3 * .45, -16, 16) * (1 - flare) - 18 * flare - corpo.x * .5, dt);
-      const fim = sst(.9, 1, t);
-      bird.style.opacity = cl(t * 6, 0, 1);
-      bird.style.transform = `translate3d(${(q[0] + sway * (1 - fim)).toFixed(2)}px,${(q[1] - corpo.x * (1 - fim) * (.4 + .6 * t)).toFixed(2)}px,${q[2].toFixed(1)}px) rotateY(${(yawM.x * (1 - fim)).toFixed(2)}deg) rotateZ(${(pit.x * (1 - fim)).toFixed(2)}deg) rotateX(${(roll.x * (1 - fim)).toFixed(2)}deg)`;
-      const bl = 6 * Math.pow(1 - t, 2.2); bimg.style.filter = `blur(${bl.toFixed(2)}px) drop-shadow(0 ${(14 * t).toFixed(1)}px ${(18 * t).toFixed(1)}px rgba(0,0,0,${(.5 * t).toFixed(2)}))`;
-      const r = bird.getBoundingClientRect(); trail.push({ x: r.left + r.width * .42, y: r.top + r.height * .58, w: Math.max(1, r.width * .045) }); if (trail.length > 30) trail.shift();
-      if (t >= 1) { chegou = true; bird.style.transform = 'none'; bimg.style.filter = 'drop-shadow(0 14px 18px rgba(0,0,0,.5))'; sp.classList.add('compoe'); bird.classList.add('toque'); foldT = now;
-        setTimeout(() => sp.classList.add('titulo'), 700); setTimeout(() => sp.classList.add('solido'), 1650); }
-    } else if (chegou) { if (trail.length) trail.shift();
-      if (foldT) { // asas fecham por molas (penas assentando uma a uma)
+      step(pit, cl(Math.atan2(vy, Math.abs(vx) + 1e-6) * 57.3 * .4, -15, 15) * (1 - flare) - 16 * flare - corpo.x * .5, dt);
+      const dx = p[0] * w, dy = p[1] * h - corpo.x * vivo3 * (.4 + .6 * t), tz = PERS * (1 - 1 / s), tx = (bx + dx) / s - bx, ty = (by + dy) / s - by;
+      bird.style.opacity = sst(0, .3, tau).toFixed(3);
+      bird.style.transform = `translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,${tz.toFixed(1)}px) rotateY(${(yawM.x * vivo3).toFixed(2)}deg) rotateZ(${(pit.x * vivo3).toFixed(2)}deg) rotateX(${(roll.x * vivo3).toFixed(2)}deg)`;
+      trail.push({ x: ox + bx + dx - .0459 * w * s, y: oy + by + dy - .04 * h * s, w: Math.max(1, .57344 * w * s * .045) }); if (trail.length > 26) trail.shift();
+      if (t > .78) marca('pousa', () => sp.classList.add('pousa'));
+      if (t > .93) marca('compoe', () => sp.classList.add('compoe'));
+      if (t >= 1) { chegou = now; bird.style.transform = 'none'; bird.style.opacity = 1; foldT = now;
+        setTimeout(() => sp.classList.add('titulo'), 420); setTimeout(() => sp.classList.add('solido'), 1500); auto(4300); }
+    } else if (chegou) { if (trail.length) trail.splice(0, 2);
+      if (foldT) { // asas fecham por molas (penas assentando uma a uma) e passam a imagem do cardeal pousado
         step(base, 0, dt); pn.forEach((m, i) => step(m, i ? pn[i - 1].x : base.x, dt)); pf.forEach((m, i) => step(m, i ? pf[i - 1].x : base.x, dt)); step(perna, 0, dt);
-        pintaAsas(1); legs.style.transform = `rotate(${perna.x.toFixed(2)}deg)`;
-        const quieto = Math.abs(pn[NE.length - 1].x) < .4 && Math.abs(pn[NE.length - 1].v) < 2 && Math.abs(perna.x) < .3;
-        if (quieto || now - foldT > 1300) { foldT = 0; NE.concat(FE).forEach(el => el.style.transform = 'none'); legs.style.transform = 'none'; bimg.src = window.SP_BIRD; bird.classList.add('dobrou'); } } }
-    // rastro de luz (fita contínua, afinando na cauda)
-    if (trail.length > 2) { for (let k = 1; k < trail.length; k++) { const a = trail[k - 1], b = trail[k], f = k / trail.length;
-      ctx.strokeStyle = `rgba(236,206,140,${(f * f * .55).toFixed(3)})`; ctx.lineWidth = b.w * f * 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } }
-    // brilho que cresce na chegada
-    const g = sst(.55, 1, t) * (chegou ? Math.max(.35, 1 - (now - T0 - DUR) / 1800) : 1);
-    if (g > 0) { const R = SR.width * .75, gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, `rgba(232,200,128,${.20 * g})`); gr.addColorStop(.45, `rgba(201,169,104,${.07 * g})`); gr.addColorStop(1, 'rgba(201,169,104,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); }
+        pintaAsas(); legs.style.transform = `rotate(${perna.x.toFixed(2)}deg)`;
+        const quieto = Math.abs(pn[NE.length - 1].x) < .6 && Math.abs(pn[NE.length - 1].v) < 3 && Math.abs(perna.x) < .5;
+        if (quieto || now - foldT > 1100) { foldT = 0; bird.classList.add('dobrou'); } } }
+    if (trail.length > 2) { ctx.lineCap = 'round'; for (let k = 1; k < trail.length; k++) { const a = trail[k - 1], b = trail[k], f = k / trail.length;
+      ctx.strokeStyle = `rgba(236,206,140,${(f * f * .5).toFixed(3)})`; ctx.lineWidth = b.w * f * 1.4; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } }
+    const g = sst(.5, 1, t) * (chegou ? Math.max(.35, 1 - (now - chegou) / 1800) : 1);
+    if (g > 0) { const R = w * .78; ctx.globalAlpha = g; ctx.drawImage(GLOW, cx - R, cy - R, R * 2, R * 2); ctx.globalAlpha = 1; }
     raf = requestAnimationFrame(quadro);
   };
-  if (reduz) sp.classList.add('voo', 'compoe', 'titulo', 'solido');
-  else { requestAnimationFrame(() => sp.classList.add('voo')); raf = requestAnimationFrame(quadro); }
-  const tilt = sp.querySelector('.sp-tilt');
-  sp.addEventListener('pointermove', e => { if (!sp.classList.contains('solido')) return; const x = e.clientX / W - .5, y = e.clientY / H - .5; tilt.style.transform = `rotateY(${x * 22}deg) rotateX(${-y * 14}deg)`; });
   const fora = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); document.body.classList.add('app-in');
-    setTimeout(() => { vivo = false; cancelAnimationFrame(raf); sp.remove(); document.body.classList.remove('app-in'); }, 1050); };
-  sp.addEventListener('click', fora); setTimeout(fora, reduz ? 1600 : 7600);
+    setTimeout(() => { vivo = false; cancelAnimationFrame(raf); sp.remove(); document.body.classList.remove('app-in'); }, 1000); };
+  let autoT = 0; const auto = ms => { clearTimeout(autoT); autoT = setTimeout(fora, ms); };
+  if (reduz) { sp.classList.add('pousa', 'compoe', 'titulo', 'solido'); auto(1600); }
+  else {
+    raf = requestAnimationFrame(quadro); auto(11000); // teto de segurança
+    // só começa o voo com todas as imagens decodificadas (evita o tranco da primeira aparição)
+    const imgs = [bimg, full, legs, front, q('.sp-letters'), ...sp.querySelectorAll('[data-wing]')];
+    Promise.race([Promise.all(imgs.map(i => i.decode ? i.decode().catch(() => {}) : 0)), new Promise(r => setTimeout(r, 900))]).then(() => { T0 = performance.now() + 150; last = performance.now(); });
+  }
+  const tilt = q('.sp-tilt');
+  sp.addEventListener('pointermove', e => { if (!sp.classList.contains('solido')) return; const x = e.clientX / W - .5, y = e.clientY / H - .5; tilt.style.transform = `rotateY(${x * 20}deg) rotateX(${-y * 12}deg)`; });
+  sp.addEventListener('click', fora);
 })();
 {
 /* ---------- armazenamento local (IndexedDB) — os dados ficam só neste aparelho ---------- */
@@ -420,6 +444,8 @@ function calc(L, pays, cfg, today) {
     R.total = r2(R.parcela * n); R.jurosTotal = r2(R.total - (+L.valor || 0));
     R.sched = schedule(L, hol, n);
   }
+  /* vencimentos alterados à mão, parcela a parcela (índice → data) */
+  if (L.vencs && typeof L.vencs === 'object') for (const [k, v] of Object.entries(L.vencs)) { const i = +k; if (i >= 0 && i < R.sched.length && /^\d{4}-\d{2}-\d{2}$/.test(v)) R.sched[i] = P(v); }
   /* atualização de débito: as parcelas em atraso passam a vencer na data da atualização; a mora lançada vira débito à parte */
   const atus = Array.isArray(L.atu) ? L.atu : [], ult = atus[atus.length - 1] || null;
   R.atuN = atus.length; R.atuDias = atus.reduce((s, a) => s + (+a.dias || 0), 0); R.ultAtu = ult;
@@ -1173,7 +1199,8 @@ function sheetEmp(id) {
   const credit = r.rot ? r.pago : r.pago + r.amort;
   const rows = r.sched.slice(0, r.rot ? Math.min(r.sched.length, r.vencidas + 4) : 400).map((d, k) => {
     const paid = Math.max(0, Math.min(r.parcela, credit - k * r.parcela)); const st = paid >= r.parcela - 0.1 ? 'Paga' : d < TODAY ? (paid > 0 ? 'Parcial' : 'Atrasada') : (+d === +TODAY ? 'Hoje' : (paid > 0 ? 'Parcial' : 'A vencer'));
-    return `<tr><td>${k + 1}</td><td>${dBR(d)}</td><td class="n">${R$(r.parcela)}</td><td class="${st === 'Paga' ? 'pg' : st === 'Atrasada' ? 'at' : ''}">${st}${st === 'Parcial' ? ' (' + R$(paid) + ')' : ''}</td></tr>`; }).join('');
+    const ed = L.situacao !== 'substituido' && st !== 'Paga', alt = L.vencs && L.vencs[k] != null;
+    return `<tr${ed ? ` class="vedit" data-venc="${id}:${k}"` : ''}><td>${k + 1}</td><td>${dBR(d)}${alt ? ' <span class="valt" title="data alterada">✎</span>' : ''}</td><td class="n">${R$(r.parcela)}</td><td class="${st === 'Paga' ? 'pg' : st === 'Atrasada' ? 'at' : ''}">${st}${st === 'Parcial' ? ' (' + R$(paid) + ')' : ''}</td></tr>`; }).join('');
   open(`<h2>${esc(cli?.nome || 'Cliente removido')}</h2><p class="note"><span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span> ${atuTag(r)} · ${L.reneg ? (L.reneg.tipo === 'renovacao' ? 'renovação de ' : 'contrato de renegociação de ') + dBR(L.reneg.data) : L.situacao === 'substituido' ? (S.emp.find(e => e.id === L.renegPara)?.reneg?.tipo === 'renovacao' ? 'encerrado por renovação' : 'encerrado por renegociação') : L.importado ? 'importado da planilha antiga' : 'emprestado ' + R$(L.valor) + ' em ' + dBR(L.data)}</p>
   <div class="sim"><small>Saldo devedor</small><div><b>${R$(r.saldo)}</b></div><div class="g">
    <div><span>${r.rot ? 'Juros/período' : 'Parcela'}</span>${R$(r.parcela)}</div><div><span>${r.rot ? 'Principal' : 'Total'}</span>${R$(r.rot ? r.principalAberto : r.total)}</div><div><span>Taxa</span>${pct(L.taxa)} a.m.</div>
@@ -1185,9 +1212,32 @@ function sheetEmp(id) {
   ${atuInfo(L, r)}
   <div class="sec"><h3>Pagamentos</h3><span>${pays.length}</span></div>
   <div class="list">${pays.length ? pays.map(p => `<div class="row" style="cursor:default"><div><div class="nm">${R$((+p.valor || 0) + (+p.amort || 0) + (+p.mora || 0))}</div><div class="meta">${dBR(p.data)} · ${esc(p.forma || '')}${+p.amort ? ' · amortização ' + R$(p.amort) : ''}${+p.mora ? ' · mora ' + R$(p.mora) : ''}${p.obs ? ' · ' + esc(p.obs) : ''}</div></div><div class="val"><button class="btn del" data-del-pag="${p.id}" style="min-height:36px;padding:6px 10px">Excluir</button></div></div>`).join('') : '<div class="empty">Nenhum pagamento ainda.</div>'}</div>
-  <div class="sec"><h3>Cronograma</h3><span>${r.rot ? 'juros por período' : r.n + ' parcelas'}</span></div>
+  <div class="sec"><h3>Cronograma</h3><span>${r.rot ? 'juros por período' : r.n + ' parcelas'}</span></div>${L.situacao === 'substituido' ? '' : '<p class="note" style="margin:-4px 0 8px">Toque numa parcela em aberto para mudar a data dela.</p>'}
   <div class="scroll"><table class="sched"><thead><tr><th>#</th><th>Vencimento</th><th class="n">Valor</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div style="margin-top:26px"><button class="btn del" data-del-emp="${id}">Excluir empréstimo</button></div>`);
+}
+function sheetVenc(id, k) {
+  const L = S.emp.find(e => e.id === id); if (!L) return close(); const r = R(id), cli = cliById(L.cliente);
+  const lim = r.rot ? r.sched.length : r.n, atual = r.sched[k], orig = schedule(L, cfg().holSet, lim)[k], alt = L.vencs && L.vencs[k] != null;
+  open(`<h2>Parcela ${k + 1}${r.rot ? '' : ' de ' + r.n}</h2><p class="note">${esc(cli?.nome || '')} · ${R$(r.parcela)} · vence ${dBR(atual)}${alt ? ` (original: ${dBR(orig)})` : ''}</p>
+  <form id="fvenc" class="stack" data-eid="${id}" data-k="${k}">
+   <label>Novo vencimento<input name="venc" type="date" required value="${ISO(atual)}"></label>
+   ${!r.rot && k < lim - 1 ? `<label class="check"><input type="checkbox" name="seg"> Mover também ${k + 2 === lim ? 'a parcela ' + lim : `as parcelas seguintes (${k + 2} a ${lim})`} pelo mesmo intervalo</label>` : ''}
+   <p class="note" id="vencInfo"></p>
+   <button class="btn gold" type="submit">Salvar vencimento</button>
+   ${alt ? `<button type="button" class="btn" data-vencreset="${id}:${k}">Voltar à data original (${dBR(orig)})</button>` : ''}
+  </form>`);
+  const f = $('#fvenc'), info = () => { const v = f.elements.venc.value; if (!v) return; const dd = diff(P(v), atual);
+    $('#vencInfo').textContent = dd ? `${Math.abs(dd)} dia${Math.abs(dd) > 1 ? 's' : ''} ${dd > 0 ? 'depois' : 'antes'} do vencimento atual.${f.elements.seg?.checked ? ' As seguintes andam junto (mesmo dia do mês, se for mudança de mês inteiro).' : ''}` : ''; };
+  f.addEventListener('input', info); f.addEventListener('change', info);
+}
+async function salvarVencs(L, v, msg) {
+  const lim = R(L.id).rot ? R(L.id).sched.length : R(L.id).n, base = schedule(L, cfg().holSet, lim);
+  for (const k of Object.keys(v)) if (+k >= lim || v[k] === ISO(base[+k])) delete v[k];
+  const arr = base.map((d, i) => v[i] ? P(v[i]) : d), atu = L.atu?.length ? L.atu[L.atu.length - 1] : null;
+  if (atu) { const dU = P(atu.data); for (let i = +atu.q0 || 0; i < Math.min(+atu.k || 0, arr.length); i++) if (arr[i] < dU) arr[i] = dU; }
+  for (let i = 1; i < arr.length; i++) if (arr[i] < arr[i - 1]) { toast(`A parcela ${i + 1} (${dBR(arr[i])}) ficaria antes da ${i} (${dBR(arr[i - 1])}). Marque "mover as seguintes" ou ajuste a outra primeiro.`); return false; }
+  return W(() => col('emprestimos').doc(L.id).update({ vencs: Object.keys(v).length ? v : null }), msg);
 }
 function cliOptions(sel) { return [...S.cli].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}${c.vip ? ' (VIP)' : ''}</option>`).join(''); }
 function nextVenc(freq, data) {
@@ -1383,11 +1433,21 @@ const ctEditor = t => { const ks = ctList(t), sd = t === 'e' ? saldosEmp(TISO) :
   <p class="note">Informe quanto havia em cada conta no <b>fim do dia</b> da data abaixo. Por cima desse valor o app soma só os lançamentos com data posterior. O total do caixa é a soma das contas.</p>`; };
 function sheetCtMov(t, id) {
   const k = ctList(t).find(x => x.id === id) || ctList(t)[0], c = t === 'e' ? cfg() : pesCfg();
-  const L = (t === 'e' ? fluxosEmp(TISO) : fluxosPes(TISO)).filter(f => ctResolve(t, f.conta) === k.id).sort((a, b) => a.data.localeCompare(b.data));
-  const tot = L.reduce((s, f) => s + f.v, 0);
-  open(`<h2>${esc(k.nome)}</h2><p class="note">Saldo inicial ${R$(k.saldo)} no fim de ${dBR(c.dataSaldo)}, mais estes lançamentos:</p>
-  <div class="list">${L.length ? L.map(f => `<div class="row"><div><div class="nm">${f.d}</div><div class="meta">${dBR(f.data)}</div></div><div class="val" style="color:${f.v >= 0 ? 'var(--ok)' : 'var(--ink)'}">${f.v >= 0 ? '+' : '−'}${R$(Math.abs(f.v))}</div></div>`).join('') : '<div class="empty">Nenhum lançamento depois dessa data.</div>'}</div>
-  <p class="note">Total ${R$(k.saldo)} ${tot >= 0 ? '+' : '−'} ${R$(Math.abs(tot))} = <b>${R$((+k.saldo || 0) + tot)}</b>. Se um desses já estava incluído no saldo que você digitou, mude a data do saldo para o dia dele ou exclua o lançamento repetido.</p>`);
+  const L = (t === 'e' ? fluxosEmp(TISO) : fluxosPes(TISO)).filter(f => ctResolve(t, f.conta) === k.id).map((f, i) => ({ ...f, i })).sort((a, b) => b.data.localeCompare(a.data) || b.i - a.i);
+  const tot = L.reduce((s, f) => s + f.v, 0), hoje = r2((+k.saldo || 0) + tot);
+  let run = hoje; for (const f of L) { f.apos = r2(run); run -= f.v; } // saldo depois de cada lançamento (lista do mais recente para o mais antigo)
+  open(`<h2>${esc(k.nome)}</h2>
+  <div class="sim"><small>Saldo hoje no app</small><div><b>${R$(hoje)}</b></div></div>
+  <form id="fctaj" class="stack" data-t="${t}" data-id="${esc(k.id)}" data-hoje="${hoje}" style="margin:12px 0 4px">
+   <div class="grid2"><label>Saldo real agora<input name="alvo" type="number" step="0.01" inputmode="decimal" placeholder="${hoje.toFixed(2)}" required></label>
+   <button class="btn gold" type="submit" style="align-self:end">Acertar saldo</button></div>
+   <p class="note" id="ctajInfo" style="margin:0">Digite o valor que aparece no banco (ou na carteira). O app corrige o saldo inicial da conta para bater, sem criar receita nem despesa e sem mexer nos lançamentos.</p>
+  </form>
+  <div class="sec"><h3>Lançamentos</h3><span>mais recentes primeiro</span></div>
+  <div class="list">${L.length ? L.map(f => `<div class="row"><div><div class="nm">${f.d}</div><div class="meta">${dBR(f.data)} · saldo ${R$(f.apos)}</div></div><div class="val" style="color:${f.v >= 0 ? 'var(--ok)' : 'var(--ink)'}">${f.v >= 0 ? '+' : '−'}${R$(Math.abs(f.v))}</div></div>`).join('') : '<div class="empty">Nenhum lançamento depois dessa data.</div>'}</div>
+  <p class="note">Saldo inicial ${R$(k.saldo)} no fim de ${dBR(c.dataSaldo)} ${tot >= 0 ? '+' : '−'} ${R$(Math.abs(tot))} de lançamentos = <b>${R$(hoje)}</b>.</p>`);
+  const fa = $('#fctaj'); fa.elements.alvo.addEventListener('input', () => { const v = fa.elements.alvo.value, d = r2(num(v) - hoje);
+    $('#ctajInfo').textContent = v === '' ? 'Digite o valor que aparece no banco (ou na carteira).' : Math.abs(d) < 0.005 ? 'Já está certo.' : `Ajuste de ${d > 0 ? '+' : '−'}${R$(Math.abs(d))} no saldo inicial da conta; os lançamentos continuam iguais.`; });
 }
 function lerContas(f) {
   const ids = [...f.querySelectorAll('[name=ct_id]')], ns = [...f.querySelectorAll('[name=ct_nome]')], ss = [...f.querySelectorAll('[name=ct_saldo]')], usados = new Set();
@@ -1455,7 +1515,7 @@ function sheetFatura(cartao, mes) {
 const HCAT = { tudo: 'Tudo', receb: 'Recebimentos', emp: 'Empréstimos', reneg: 'Renegociações', caixa: 'Caixa', cli: 'Clientes', pessoal: 'Pessoal', capital: 'Capital', ajuste: 'Ajustes' };
 const HSIT = { ativo: 'Ativo', renegociado: 'Renegociado', parado: 'Parado', perdido: 'Perdido', substituido: 'Encerrado (renegociado)' };
 const HTIPC = { aporte: 'Aporte do sócio', retirada: 'Retirada do sócio', despesa: 'Despesa', transf: 'Transferência entre contas', 'ajuste+': 'Ajuste (+)', 'ajuste-': 'Ajuste (−)' };
-const HLBL = { credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
+const HLBL = { vencs: 'Vencimentos alterados', credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
   nome: 'Nome', tel: 'Telefone', cpf: 'CPF', end: 'Endereço', indic: 'Indicação', vip: 'VIP', sit: 'Situação', mora: 'Mora', amort: 'Amortização', juros: 'Juros', forma: 'Forma', emp: 'Contrato', tipo: 'Tipo', desc: 'Descrição',
   cartao: 'Cartão', pago: 'Pago', mesRef: 'Mês de referência', inv: 'Investimento', inst: 'Instituição', meta: 'Meta mensal', saldoBase: 'Saldo base', dataBase: 'Data base', capitalTotal: 'Capital total',
   saldoInicial: 'Saldo inicial', dataSaldo: 'Data do saldo', salario: 'Salário', taxaVip: 'Taxa VIP', teto: 'Teto da mora', tolerancia: 'Tolerância', limInad: 'Dias até inadimplente', mes: 'Mês', outros: 'Outros ativos', conta: 'Conta', contaDest: 'Para a conta', contaPes: 'Conta pessoal', contas: 'Contas', destino: 'Destino', origem: 'Origem do dinheiro', contaForca: 'Mexer no saldo mesmo com data anterior', mesRef1: 'Primeira fatura', cartoes: 'Cartões' };
@@ -1770,7 +1830,7 @@ const num = v => v === '' || v == null ? 0 : +v;
 
 document.addEventListener('click', async e => {
   if (e.target.closest('a.wa')) return;
-  const t = e.target.closest('[data-close],[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
+  const t = e.target.closest('[data-venc],[data-vencreset],[data-close],[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
   if (e.target === $('#ov')) { close(); render.reopen = null; return; }
   if (!t) return; const d = t.dataset;
   if (d.close !== undefined) { close(); render.reopen = null; }
@@ -1860,6 +1920,9 @@ document.addEventListener('click', async e => {
   else if (d.delCli) { if (S.emp.some(L => L.cliente === d.delCli)) return toast('Exclua ou transfira os empréstimos antes.'); if (t.dataset.sure) { if (await W(() => col('clientes').doc(d.delCli).delete(), 'Cliente excluído')) { close(); render.reopen = null; } } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
   else if (d.delMov) { if (await W(() => col('caixa').doc(d.delMov).delete(), 'Movimento excluído')) close(); }
   else if (d.emp) { const id = d.emp; render.reopen = () => sheetEmp(id); sheetEmp(id); }
+  else if (d.venc) { const [id, k] = d.venc.split(':'); render.reopen = null; sheetVenc(id, +k); }
+  else if (d.vencreset) { const [id, k] = d.vencreset.split(':'), L = S.emp.find(x => x.id === id); if (!L) return; const v = { ...(L.vencs || {}) }; delete v[k];
+    if (await salvarVencs(L, v, 'Vencimento original restaurado')) { render.reopen = () => sheetEmp(id); sheetEmp(id); } }
   else if (d.cli) { const id = d.cli; render.reopen = null; sheetCli(id); }
   else if (d.mov) { sheetMov(d.mov); }
   else if (t.id === 'bkp' || t.id === 'bkpc') {
@@ -1897,8 +1960,21 @@ document.addEventListener('submit', async e => {
       primeiroVenc: g('primeiroVenc'), taxa: num(g('taxa')) / 100, parcela: num(g('parcela')), obs: g('obs').trim() };
     if (f.elements.conta) { const o = ctLer(g('conta')); if (o.lado === 'p') Object.assign(body, { origem: 'pessoal', contaPes: o.id, conta: null }); else Object.assign(body, { conta: o.id, origem: null, contaPes: null }); body.contaForca = !!f.elements.forca?.checked; }
     if (!(body.valor > 0)) return toast('Informe o valor.');
-    const id = f.dataset.id;
+    const id = f.dataset.id, L0 = id && S.emp.find(x => x.id === id);
+    if (L0?.vencs && (L0.freq !== body.freq || L0.primeiroVenc !== body.primeiroVenc)) body.vencs = null;
     if (await W(() => id ? col('emprestimos').doc(id).update(body) : col('emprestimos').add({ ...body, situacao: 'ativo', criado: new Date().toISOString() }), id ? 'Empréstimo atualizado' : 'Empréstimo registrado')) { close(); render.reopen = null; }
+  } else if (f.id === 'fctaj') {
+    const t = f.dataset.t, cid = f.dataset.id, hoje = +f.dataset.hoje, alvo = g('alvo'); if (alvo === '') return toast('Informe o saldo real.');
+    const dif = r2(num(alvo) - hoje); if (Math.abs(dif) < 0.005) return toast('O saldo já está certo.');
+    const contas = ctList(t).map(x => x.id === cid ? { ...x, saldo: r2((+x.saldo || 0) + dif) } : { ...x });
+    const base = t === 'e' ? (({ holSet, ...o }) => o)(cfg()) : pesCfg(), body = { ...base, contas, saldoInicial: r2(contas.reduce((s, x) => s + (+x.saldo || 0), 0)) };
+    if (await W(() => dref('config', t === 'e' ? 'geral' : 'pessoal').set(body), `${ctNome(t, cid)} acertada: ${dif > 0 ? '+' : '−'}${R$(Math.abs(dif))}`)) { render.reopen = () => sheetCtMov(t, cid); sheetCtMov(t, cid); }
+  } else if (f.id === 'fvenc') {
+    const L = S.emp.find(x => x.id === f.dataset.eid); if (!L) return close(); const k = +f.dataset.k, r = R(L.id), nova = g('venc'); if (!nova) return toast('Informe a data.');
+    const a = r.sched[k], n = P(nova), porMes = n.getUTCDate() === a.getUTCDate(), mD = (n.getUTCFullYear() - a.getUTCFullYear()) * 12 + n.getUTCMonth() - a.getUTCMonth(), dd = diff(n, a);
+    const v = { ...(L.vencs || {}) }; v[k] = nova;
+    if (f.elements.seg?.checked) for (let i = k + 1; i < r.n; i++) v[i] = ISO(porMes ? addM(r.sched[i], mD) : addD(r.sched[i], dd));
+    if (await salvarVencs(L, v, 'Vencimento alterado')) { render.reopen = () => sheetEmp(L.id); sheetEmp(L.id); }
   } else if (f.id === 'fren') {
     const L = S.emp.find(e => e.id === f.dataset.eid), r = R(L.id), X = num(g('valor')), mora = num(g('mora')), x = renCalc(L, r, X), taxa = num(g('taxa')) / 100, venc = g('venc'), base = f.dataset.base, data = g('data');
     if (!(venc > base) || X >= x.Sd) return toast('Confira o valor e o novo vencimento.');
