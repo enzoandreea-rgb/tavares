@@ -469,6 +469,8 @@ function calc(L, pays, cfg, today) {
   R.saldo = r2(R.saldo + R.lanc);
   R.prox = quitado ? null : (R.sched[R.quitadas] || (R.lanc > 0 && ult ? P(ult.data) : null));
   R.dias = R.atraso > 0.005 && R.prox ? Math.max(0, diff(today, R.prox)) : 0;
+  /* quanto falta pagar da próxima parcela (desconta pagamento parcial já feito nela) */
+  R.proxValor = quitado ? 0 : (R.quitadas < (rot ? R.sched.length : R.n) ? r2(Math.min(R.saldo, R.parcela - parcial)) : R.lanc);
   let mora = 0; R.itensAtraso = [];
   if (R.atraso > 0.005) for (let k = R.quitadas; k < R.vencidas; k++) {
     const owed = R.parcela - (k === R.quitadas ? parcial : 0);
@@ -591,7 +593,7 @@ function fila() {
     const it = { L, r, cli: cliById(L.cliente) };
     if (r.atraso > 0) { it.valor = r.atraso + r.hojeValor; it.total = it.valor; out.atraso.push(it); }
     else if (r.hojeValor > 0) { it.valor = r.hojeValor; it.total = r.hojeValor; out.hoje.push(it); }
-    else if (r.prox && ISO(r.prox) <= lim) { it.valor = r.parcela; it.total = r.parcela; out.prox.push(it); }
+    else if (r.prox && ISO(r.prox) <= lim) { it.valor = r.proxValor; it.total = r.proxValor; out.prox.push(it); }
   }
   out.atraso.sort((a, b) => b.r.dias - a.r.dias || b.total - a.total); out.hoje.sort((a, b) => b.total - a.total); out.prox.sort((a, b) => a.r.prox - b.r.prox);
   return out;
@@ -616,7 +618,7 @@ const atuTag = r => r.atuN ? `<span class="tag t-Atualizado">Atualizado ${r.atuN
 function itemRow(it, kind) {
   const { L, r, cli } = it; const nm = esc(cli?.nome || 'Cliente removido');
   const meta = (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}`
-    : kind === 'hoje' ? (r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
+    : kind === 'hoje' ? (r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}${r.proxValor < r.parcela - 0.005 ? ` · pago ${R$(r.parcela - r.proxValor)}` : ''}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
   return `<div class="row" data-emp="${L.id}"><div><div class="nm">${nm} ${cli?.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}</div><div class="meta">${meta}</div></div>
   <div class="val">${R$(it.total)}${kind === 'atraso' ? '<div class="meta">em atraso</div>' : ''}</div>
   <div class="act">${kind !== 'prox' ? `<button class="btn gold" data-pay="${L.id}">Receber</button>` : ''}${kind === 'atraso' ? `<button class="btn" data-atu="${L.id}">Atualizar débito</button>` : ''}${wa(cli, it.total, kind === 'atraso' ? r.prox : (r.prox || TODAY))}</div></div>`;
@@ -1366,7 +1368,7 @@ function sheetAtu(id) {
 }
 function sheetPay(id) {
   const L = S.emp.find(e => e.id === id), r = R(id), cli = cliById(L.cliente);
-  const due = r2(r.atraso + r.hojeValor - r.lanc) || (r.lanc > 0 ? 0 : r.parcela);
+  const due = r2(r.atraso + r.hojeValor - r.lanc) || (r.lanc > 0 ? 0 : (r.proxValor || r.parcela));
   open(`<h2>Registrar pagamento</h2><p class="note">${esc(cli?.nome || '')} · ${r.rot ? 'juros ' + R$(r.parcela) + '/período' : 'parcela ' + R$(r.parcela)} · saldo ${R$(r.saldo)}</p>
   ${r.lanc > 0 ? `<p class="note"><b>${R$(r.lanc)}</b> de mora lançada na atualização de ${dBR(r.ultAtu?.data)} já vem no campo de mora.</p>` : ''}
   <form id="fpag" class="stack" data-eid="${id}" data-lanc="${r.lanc || 0}">
@@ -1402,7 +1404,7 @@ function sheetCli(id) {
    <button class="btn pri" type="submit">${id ? 'Salvar' : 'Cadastrar'}</button>
   </form>
   ${id ? `<div class="sec"><h3>Empréstimos</h3><button class="btn" data-new-emp="${id}">+ Novo para este cliente</button></div>
-  <div class="list">${emps.length ? emps.map(L => { const r = R(L.id); return `<div class="row" data-emp="${L.id}"><div><div class="nm">${R0(L.valor)} · ${FREQ[L.freq]?.l} <span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span></div><div class="meta">${dBR(L.data)}</div></div><div class="val">${R$(r.saldo)}</div></div>`; }).join('') : '<div class="empty">Sem empréstimos.</div>'}</div>
+  <div class="list">${emps.length ? emps.map(L => { const r = R(L.id); const atr = r.atraso > 0.005, vp = atr ? r2(r.atraso + r.hojeValor) : r.proxValor; return `<div class="row" data-emp="${L.id}"><div><div class="nm">${r.prox && r.cobravel ? (atr ? 'Venceu ' : 'Vence ') + dBR(r.prox) : r.status} ${r.prox && r.cobravel ? `<span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span>` : ''}</div></div><div class="val">${r.cobravel ? R$(vp) : R$(r.saldo)}<div class="meta">${r.cobravel ? 'a pagar' : 'saldo'}</div></div></div>`; }).join('') : '<div class="empty">Sem empréstimos.</div>'}</div>
   <div style="margin-top:26px"><button class="btn del" data-del-cli="${id}">Excluir cliente</button></div>` : ''}`);
 }
 function sheetMov(id) {
