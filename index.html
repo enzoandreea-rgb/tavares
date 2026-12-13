@@ -1098,7 +1098,8 @@ function renegInfo(L, r) {
   const novoR = L.situacao === 'substituido' && S.emp.find(e => e.id === L.renegPara);
   if (novoR && novoR.reneg?.tipo === 'renovacao') return `<p class="note">Renovado em ${dBR(L.renegData)}: pago ${R$(novoR.reneg.entrada)}${novoR.reneg.mora ? ' + mora ' + R$(novoR.reneg.mora) : ''}; o saldo de ${R$(L.saldoTransferido)} virou o principal do contrato novo (vence ${dBR(novoR.primeiroVenc)}).</p><button class="btn" data-emp="${novoR.id}">Abrir contrato novo</button>`;
   if (L.reneg?.tipo === 'renovacao') { const temPag = S.pag.some(p => p.emp === L.id), x = L.reneg; return `<div class="card" style="margin-top:10px"><span>Renovação de ${dBR(x.data)}</span><em>Saldo anterior ${R$(x.saldoAnterior)} · pago ${R$(x.entrada)} (juros ${R$(x.juros)}${x.amort ? ' + amortização ' + R$(x.amort) : ''}${x.capitalizado ? ' · juros não pagos somados ao principal ' + R$(x.capitalizado) : ''}${x.mora ? ' · mora ' + R$(x.mora) : ''}) · novo principal ${R$(L.valor)}</em>${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer renovação</button>`}</div>`; }
-  if (L.situacao === 'substituido') { const novo = S.emp.find(e => e.id === L.renegPara); return `<p class="note">Encerrado por renegociação em ${dBR(L.renegData)}: saldo de ${R$(L.saldoTransferido)} transferido para o contrato de ${novo ? R$(novo.parcela) + ' × ' + (novo.n || 1) : 'renegociação'}.</p>${novo ? `<button class="btn" data-emp="${novo.id}">Abrir contrato novo</button>` : ''}`; }
+  if (L.situacao === 'substituido') { const novo = S.emp.find(e => e.id === L.renegPara); if (novo?.reneg?.tipo === 'soma') return `<p class="note">Somado a outros débitos em ${dBR(L.renegData)}: saldo de ${R$(L.saldoTransferido)} foi para o débito único de ${R$(novo.parcela)} com vencimento em ${dBR(novo.primeiroVenc)}.</p><button class="btn" data-emp="${novo.id}">Abrir débito somado</button>`; return `<p class="note">Encerrado por renegociação em ${dBR(L.renegData)}: saldo de ${R$(L.saldoTransferido)} transferido para o contrato de ${novo ? R$(novo.parcela) + ' × ' + (novo.n || 1) : 'renegociação'}.</p>${novo ? `<button class="btn" data-emp="${novo.id}">Abrir contrato novo</button>` : ''}`; }
+  if (L.reneg?.tipo === 'soma') { const temPag = S.pag.some(p => p.emp === L.id); return `<div class="card" style="margin-top:10px"><span>Soma de débitos de ${dBR(L.reneg.data)}</span><em>${L.reneg.origem.length} débitos somados · ${R$(L.reneg.saldoAnterior)}${L.reneg.acrescimo ? ' + acréscimo ' + R$(L.reneg.acrescimo) : ''} · vencimento pactuado ${dBR(L.primeiroVenc)}</em>${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer soma</button>`}</div>`; }
   if (L.reneg) { const temPag = S.pag.some(p => p.emp === L.id); return `<div class="card" style="margin-top:10px"><span>Renegociação de ${dBR(L.reneg.data)}</span><em>Saldo anterior ${R$(L.reneg.saldoAnterior)} · entrada ${R$(L.reneg.entrada)} · acréscimo ${R$(L.reneg.acrescimo)} · desconto ${R$(L.reneg.desconto)} · ${L.reneg.origem.length} contrato(s) encerrado(s)</em>${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer renegociação</button>`}</div>`; }
   return '';
 }
@@ -1140,22 +1141,24 @@ V.renegociar = () => {
    <p class="note">Ao confirmar: a entrada vira recebimento de hoje; os contratos marcados ficam como "Encerrado (renegociado)" com o saldo transferido; nasce um contrato ativo com as novas parcelas. Dá para desfazer enquanto o novo contrato não tiver pagamentos.</p>
   </form>`;
 };
-async function rnConfirm(btn) {
+async function rnConfirm(btn, opt = {}) {
   if (!S.db) return toast('Sem conexão com o banco.');
   const x = rnCalc(), sel = [...rnSel()]; if (!sel.length || x.base <= 0) return toast('Selecione contratos com saldo.');
-  if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = `Confirmar: ${x.n} × ${R$(x.parcela)}`; return; }
-  btn.disabled = true; const f = S.rn.f; CTX = { acao: 'Renegociação de ' + cliNome(S.rn.cli), lote: Math.random().toString(36).slice(2, 10) };
+  if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = opt.soma ? `Toque de novo: ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : `Confirmar: ${x.n} × ${R$(x.parcela)}`; return; }
+  btn.disabled = true; const f = S.rn.f, cliId = S.rn.cli; CTX = { acao: (opt.soma ? 'Renegociação (soma de débitos) de ' : 'Renegociação de ') + cliNome(cliId), lote: Math.random().toString(36).slice(2, 10) };
   const olds = S.emp.filter(L => sel.includes(L.id)).sort((a, b) => a.primeiroVenc.localeCompare(b.primeiroVenc));
   try {
     let resto = x.entrada; const entradas = [], trans = {};
     for (const L of olds) { const r = R(L.id); const pay = r2(Math.min(resto, r.saldo)); trans[L.id] = r2(r.saldo - pay);
       if (pay > 0) { const ref = await col('pagamentos').add({ emp: L.id, data: TISO, valor: pay, mora: 0, amort: 0, forma: f.forma || 'Pix', obs: 'Entrada da renegociação', criado: new Date().toISOString() }); entradas.push(ref.id); resto = r2(resto - pay); } }
     const desc = olds.map(L => { const r = R(L.id); return (r.n > 1 ? r.n + '×' + R$(r.parcela) : R$(r.saldo + 0)) ; }).join(' + ');
-    const ref = await col('emprestimos').add({ cliente: S.rn.cli, valor: x.principal, data: TISO, modalidade: 'parcelado', freq: x.freq, n: x.n, primeiroVenc: x.primeiroVenc, taxa: x.taxa, parcela: x.parcela, situacao: 'renegociado',
-      obs: `Renegociação de ${olds.length} contrato(s) (${desc}). ${f.obs || ''}`.trim(), criado: new Date().toISOString(),
-      reneg: { data: TISO, origem: olds.map(L => L.id), entradas, saldoAnterior: x.b.saldo, entrada: x.entrada, acrescimo: x.acrescimo, desconto: x.desconto } });
+    const ref = await col('emprestimos').add({ cliente: S.rn.cli, valor: x.principal, data: TISO, modalidade: 'parcelado', freq: x.freq, n: x.n, primeiroVenc: x.primeiroVenc, taxa: x.taxa, parcela: x.parcela, situacao: opt.soma ? 'ativo' : 'renegociado',
+      obs: `${opt.soma ? 'Soma de ' + olds.length + ' débitos' : 'Renegociação de ' + olds.length + ' contrato(s)'} (${desc}). ${f.obs || ''}`.trim(), criado: new Date().toISOString(),
+      reneg: { ...(opt.soma ? { tipo: 'soma' } : {}), data: TISO, origem: olds.map(L => L.id), entradas, saldoAnterior: x.b.saldo, entrada: x.entrada, acrescimo: x.acrescimo, desconto: x.desconto } });
     for (const L of olds) await col('emprestimos').doc(L.id).update({ situacao: 'substituido', sitAnterior: L.situacao || 'ativo', renegPara: ref.id, renegData: TISO, saldoTransferido: trans[L.id] });
-    toast('Renegociação registrada'); S.rn = { cli: null, sel: null, q: '', f: {} }; location.hash = 'emprestimos'; S.filtro = 'ativos';
+    S.rn = { cli: null, sel: null, q: '', f: {} };
+    if (opt.soma) { toast('Débitos somados · novo vencimento ' + dBR(x.primeiroVenc)); render.reopen = () => sheetCli(cliId); setTimeout(() => { try { recompute(); sheetCli(cliId); } catch (e) {} }, 0); }
+    else { toast('Renegociação registrada'); location.hash = 'emprestimos'; S.filtro = 'ativos'; }
   } catch (e) { toast('Falha ao gravar a renegociação. Confira os contratos do cliente.'); btn.disabled = false; }
   finally { CTX = null; }
 }
@@ -1166,7 +1169,7 @@ async function rnUndo(id) {
     for (const oid of L.reneg.origem) { const o = S.emp.find(e => e.id === oid); if (o) await col('emprestimos').doc(oid).update({ situacao: o.sitAnterior || 'ativo', renegPara: null, renegData: null, saldoTransferido: null, sitAnterior: null }); }
     for (const pid of L.reneg.entradas || []) await col('pagamentos').doc(pid).delete();
     await col('emprestimos').doc(id).delete();
-  }, (L.reneg.tipo === 'renovacao' ? 'Renovação desfeita · ' : 'Renegociação desfeita · ') + cliNome(L.cliente)); if (ok) close();
+  }, (L.reneg.tipo === 'renovacao' ? 'Renovação desfeita · ' : L.reneg.tipo === 'soma' ? 'Soma desfeita · ' : 'Renegociação desfeita · ') + cliNome(L.cliente)); if (ok) close();
 }
 V.ajustes = () => {
   const c = cfg();
@@ -1387,9 +1390,41 @@ function sheetPay(id) {
    <button class="btn gold" type="submit">Confirmar recebimento</button>
   </form>`);
 }
+function empLinhaCli(L) {
+  const r = R(L.id), atr = r.atraso > 0.005, vp = atr ? r2(r.atraso + r.hojeValor) : r.proxValor, ab = r.cobravel && r.prox;
+  return `<div class="row" data-emp="${L.id}"><div><div class="nm">${ab ? (atr ? 'Venceu ' : 'Vence ') + dBR(r.prox) + ` <span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span>` : `<span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span>`}${L.reneg?.tipo === 'soma' ? ' <span class="tag t-Renegociado">Somado</span>' : ''}</div></div><div class="val">${ab ? R$(vp) : R$(r.saldo)}<div class="meta">${ab ? 'a pagar' : 'saldo'}</div></div></div>`;
+}
+/* ---------- somar débitos: junta contratos em aberto num débito único com novo vencimento (pode ser no passado) ---------- */
+function sheetSoma(cid, sel) {
+  const emps = S.emp.filter(L => L.cliente === cid && R(L.id).cobravel).sort((a, b) => (R(a.id).prox || 9e15) - (R(b.id).prox || 9e15));
+  sel = sel || new Set(emps.map(L => L.id)); sheetSoma.sel = sel; sheetSoma.cid = cid;
+  const venc = emps.filter(L => sel.has(L.id) && R(L.id).prox).map(L => ISO(R(L.id).prox)).sort();
+  const antigo = venc[0] || TISO, f = sheetSoma.f || (sheetSoma.f = { venc: antigo, acrescimo: '', obs: '' });
+  const box = on => `<span aria-hidden="true" style="display:inline-block;width:20px;height:20px;border:2px solid var(--gold);border-radius:5px;vertical-align:-4px;margin-right:8px;background:${on ? 'var(--gold)' : 'transparent'}"></span>`;
+  open(`<h2>Somar débitos</h2><p class="note">${esc(cliNome(cid))} · os débitos marcados viram um só, com o vencimento que você pactuar. Os originais ficam como encerrados (dá para desfazer enquanto o novo não tiver pagamento).</p>
+  <div class="list">${emps.map(L => { const r = R(L.id), atr = r.atraso > 0.005; return `<div class="row" data-somasel="${L.id}"><div><div class="nm">${box(sel.has(L.id))}${r.prox ? (atr ? 'Venceu ' : 'Vence ') + dBR(r.prox) : '—'} <span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span></div>${r.n > 1 ? `<div class="meta">${r.n}× ${R$(r.parcela)} · saldo total do contrato</div>` : ''}</div><div class="val">${R$(r.saldo)}<div class="meta">saldo</div></div></div>`; }).join('')}</div>
+  <form id="fsoma" class="stack" onsubmit="return false" style="margin-top:14px">
+   <label>Novo vencimento pactuado<input name="venc" type="date" value="${esc(f.venc)}"></label>
+   <div class="chips">${[['Mais antigo · ' + dBR(antigo), antigo], ['Hoje', TISO], ['+7 dias', ISO(addD(TODAY, 7))], ['+30 dias', ISO(addD(TODAY, 30))]].map(([l, v]) => `<button type="button" class="chip" data-somavenc="${v}">${l}</button>`).join('')}</div>
+   <label>Acréscimo (mora/multa, opcional)<input name="acrescimo" type="number" step="0.01" min="0" value="${esc(f.acrescimo)}" placeholder="0,00"></label>
+   <label>Observação<input name="obs" value="${esc(f.obs)}" placeholder="ex.: acordo por WhatsApp em ${dBR(TISO)}"></label>
+   <div class="sim" id="somaSim"></div>
+   <button type="button" class="btn gold" id="somaGo">Somar débitos</button>
+  </form>`);
+  const fm = $('#fsoma'), upd = () => {
+    f.venc = fm.elements.venc.value || TISO; f.acrescimo = fm.elements.acrescimo.value; f.obs = fm.elements.obs.value;
+    let tot = 0, n = 0; for (const L of emps) if (sel.has(L.id)) { tot += R(L.id).saldo; n++; }
+    const v = r2(tot + num(f.acrescimo)), dd = diff(TODAY, P(f.venc));
+    $('#somaSim').innerHTML = `<small>Débito único</small><div><b>${R$(v)}</b> <small>vence ${dBR(f.venc)}</small></div><div class="g"><div><span>Débitos somados</span>${n}</div><div><span>Soma dos saldos</span>${R$(tot)}</div><div><span>Acréscimo</span>${R$(num(f.acrescimo))}</div></div>
+    <small style="display:block;margin-top:10px">${dd > 0 ? `Vencimento no passado: o débito nasce <span style="color:var(--late);font-weight:600">em atraso há ${dd} dia${dd > 1 ? 's' : ''}</span> e conta como atraso desde ${dBR(f.venc)}.` : dd === 0 ? 'Vence hoje.' : `Fica em dia até ${dBR(f.venc)}.`}</small>`;
+    const go = $('#somaGo'); go.disabled = n < 2 || v <= 0; delete go.dataset.sure; go.textContent = n < 2 ? 'Marque ao menos 2 débitos' : 'Somar débitos';
+  };
+  fm.addEventListener('input', upd); fm.addEventListener('change', upd); upd();
+}
 function sheetCli(id) {
   const c = id ? cliById(id) : {}; const s = id ? score(id) : null;
   const emps = id ? S.emp.filter(L => L.cliente === id) : [];
+  const abertos = emps.filter(L => R(L.id).cobravel).sort((a, b) => (R(a.id).prox || 9e15) - (R(b.id).prox || 9e15)), fechados = emps.filter(L => !R(L.id).cobravel);
   const F = (n, l, t = 'text', ph = '') => `<label>${l}<input name="${n}" type="${t}" value="${esc(c[n] ?? '')}" placeholder="${ph}"></label>`;
   open(`<h2>${id ? esc(c.nome) : 'Novo cliente'}</h2>${s ? `<p class="note">Classe <b class="s${s.s}">${s.s}</b> · saldo ${R$(s.saldo)} · maior atraso ${s.max} dias · <button type="button" class="lnk" data-hcli="${id}">ver histórico</button></p>` : ''}
   <form id="fcli" class="stack" data-id="${id || ''}">
@@ -1404,7 +1439,9 @@ function sheetCli(id) {
    <button class="btn pri" type="submit">${id ? 'Salvar' : 'Cadastrar'}</button>
   </form>
   ${id ? `<div class="sec"><h3>Empréstimos</h3><button class="btn" data-new-emp="${id}">+ Novo para este cliente</button></div>
-  <div class="list">${emps.length ? emps.map(L => { const r = R(L.id); const atr = r.atraso > 0.005, vp = atr ? r2(r.atraso + r.hojeValor) : r.proxValor; return `<div class="row" data-emp="${L.id}"><div><div class="nm">${r.prox && r.cobravel ? (atr ? 'Venceu ' : 'Vence ') + dBR(r.prox) : r.status} ${r.prox && r.cobravel ? `<span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span>` : ''}</div></div><div class="val">${r.cobravel ? R$(vp) : R$(r.saldo)}<div class="meta">${r.cobravel ? 'a pagar' : 'saldo'}</div></div></div>`; }).join('') : '<div class="empty">Sem empréstimos.</div>'}</div>
+  <div class="list">${abertos.length ? abertos.map(empLinhaCli).join('') : '<div class="empty">Nenhum débito em aberto.</div>'}</div>
+  ${abertos.length >= 2 ? `<button class="btn gold" data-soma="${id}" style="margin-top:10px">Somar débitos (${abertos.length})</button>` : ''}
+  ${fechados.length ? `<details style="margin-top:14px"><summary class="meta" style="cursor:pointer">Encerrados e quitados (${fechados.length})</summary><div class="list" style="margin-top:8px">${fechados.map(empLinhaCli).join('')}</div></details>` : ''}
   <div style="margin-top:26px"><button class="btn del" data-del-cli="${id}">Excluir cliente</button></div>` : ''}`);
 }
 function sheetMov(id) {
@@ -1567,7 +1604,7 @@ function hDesc(e) {
     if (op === 'add' && /restaurad/i.test(e.acao || '')) t = `Empréstimo restaurado · ${x.n || 1}× ${R$(x.parcela)}`;
     else if (soAtu && atuD > atuA) { const u = d.atu[atuD - 1]; t = `Débito atualizado: ${R$(u.base)} → ${R$(u.total)} · vence ${dBR(u.data)}`; }
     else if (soAtu && atuD < atuA) t = 'Atualização de débito desfeita';
-    else if (op === 'add') t = x.reneg ? (x.reneg.tipo === 'renovacao' ? `Renovação: novo principal ${R$(x.valor)} · ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : `Contrato de renegociação: ${x.n}× ${R$(x.parcela)}`) : `Novo empréstimo de ${R$(x.valor)} · ${x.n || 1}× ${+x.parcela ? R$(x.parcela) : 'parcela calculada'}${x.origem === 'pessoal' ? ' · saiu de ' + ctNome('p', x.contaPes) + ' (pessoal)' : x.conta ? ' · saiu de ' + ctNome('e', x.conta) : ''}`;
+    else if (op === 'add') t = x.reneg ? (x.reneg.tipo === 'renovacao' ? `Renovação: novo principal ${R$(x.valor)} · ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : (x.reneg.tipo === 'soma' ? `Soma de débitos: ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : `Contrato de renegociação: ${x.n}× ${R$(x.parcela)}`)) : `Novo empréstimo de ${R$(x.valor)} · ${x.n || 1}× ${+x.parcela ? R$(x.parcela) : 'parcela calculada'}${x.origem === 'pessoal' ? ' · saiu de ' + ctNome('p', x.contaPes) + ' (pessoal)' : x.conta ? ' · saiu de ' + ctNome('e', x.conta) : ''}`;
     else if (op === 'delete') t = `Empréstimo excluído · ${x.n || 1}× ${R$(x.parcela)}`;
     else if (d?.situacao === 'substituido' && a?.situacao !== 'substituido') t = /renova/i.test(e.acao || '') ? `Contrato renovado · saldo de ${R$(d.saldoTransferido)} virou o novo principal` : `Contrato encerrado por renegociação · saldo de ${R$(d.saldoTransferido)} transferido`;
     else if (a?.situacao === 'substituido' && d?.situacao !== 'substituido') t = 'Contrato restaurado (renegociação desfeita)';
@@ -1832,7 +1869,7 @@ const num = v => v === '' || v == null ? 0 : +v;
 
 document.addEventListener('click', async e => {
   if (e.target.closest('a.wa')) return;
-  const t = e.target.closest('[data-venc],[data-vencreset],[data-close],[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
+  const t = e.target.closest('[data-venc],[data-vencreset],[data-close],[data-soma],[data-somasel],[data-somavenc],#somaGo,[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
   if (e.target === $('#ov')) { close(); render.reopen = null; return; }
   if (!t) return; const d = t.dataset;
   if (d.close !== undefined) { close(); render.reopen = null; }
@@ -1853,6 +1890,10 @@ document.addEventListener('click', async e => {
     if (t.id === 'hcsvc') { try { await navigator.clipboard.writeText(data); toast('Histórico copiado'); } catch (e) { toast('Não foi possível copiar'); } return; }
     await salvarArquivo(`tavares-historico-${TISO}.csv`, data, 'text/csv');
   }
+  else if (d.soma) { render.reopen = null; sheetSoma.f = null; sheetSoma(d.soma); }
+  else if (d.somasel) { const set = sheetSoma.sel; set.has(d.somasel) ? set.delete(d.somasel) : set.add(d.somasel); sheetSoma(sheetSoma.cid, set); }
+  else if (d.somavenc) { const i = $('#fsoma [name=venc]'); i.value = d.somavenc; i.dispatchEvent(new Event('change', { bubbles: true })); }
+  else if (t.id === 'somaGo') { const f = sheetSoma.f; S.rn = { cli: sheetSoma.cid, sel: new Set(sheetSoma.sel), q: '', f: { freq: 'unico', n: 1, taxa: 0, entrada: 0, desconto: 0, acrescimo: f.acrescimo, primeiroVenc: f.venc, obs: f.obs } }; await rnConfirm(t, { soma: true }); if (!t.isConnected || t.disabled === false) S.rn = { cli: null, sel: null, q: '', f: {} }; }
   else if (d.rnsel) { const set = rnSel(); set.has(d.rnsel) ? set.delete(d.rnsel) : set.add(d.rnsel); render(); }
   else if (d.rntaxa) { S.rn.f.taxa = d.rntaxa; const i = $('#rnform [name=taxa]'); if (i) i.value = d.rntaxa; rnUpdate(); }
   else if (t.id === 'rnCalc') { const f = $('#rnform'), dias = Math.max(0, Math.floor(+f.elements.dias.value || 0)), b = rnBase(); const m = r2(b.atraso * cfg().mora * dias); f.elements.acrescimo.value = m ? m.toFixed(2) : ''; S.rn.f.acrescimo = f.elements.acrescimo.value; S.rn.f.dias = f.elements.dias.value; $('#rnMoraInfo').textContent = dias ? `${R$(b.atraso)} em atraso × ${pct(cfg().mora)} × ${dias} dia${dias > 1 ? 's' : ''} = ${R$(m)}` : 'Sem acréscimo de mora.'; rnUpdate(); }
