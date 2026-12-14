@@ -568,7 +568,7 @@ function fluxosPes(fim) {
   const c = pesCfg(), out = [];
   for (const l of S.pl) { if (l.data <= c.dataSaldo || l.data > fim) continue; const v = +l.valor || 0, d = (l.tipo === 'cartao' ? 'Fatura ' + esc(l.cartao || '') : TIPOL[l.tipo]) + (l.desc ? ' · ' + esc(l.desc) : '');
     if (l.tipo === 'receita' || l.tipo === 'entrada' || l.tipo === 'resgate') out.push({ conta: l.conta, v, data: l.data, d });
-    else if (l.tipo === 'aporte' || l.tipo === 'saida') out.push({ conta: l.conta, v: -v, data: l.data, d });
+    else if (l.tipo === 'aporte' || l.tipo === 'saida' || (l.tipo === 'imovel' && !l.semCaixa)) out.push({ conta: l.conta, v: -v, data: l.data, d: l.tipo === 'imovel' ? 'Imóvel · ' + esc(imById(l.imovel)?.nome || '') + (l.desc ? ' · ' + esc(l.desc) : '') : d });
     else if (l.tipo === 'transf') { out.push({ conta: l.conta, v: -v, data: l.data, d }); out.push({ conta: l.contaDest, v, data: l.data, d }); } }
   for (const f of faturas()) if (f.pago && (f.dataPag > c.dataSaldo || f.forca) && f.dataPag <= fim && f.total) out.push({ conta: f.conta, v: -f.total, data: f.dataPag, d: `Fatura ${esc(f.cartao)} de ${mesLab(f.mesRef)}` });
   for (const L of S.emp) if (L.origem === 'pessoal' && !L.reneg && (L.data > c.dataSaldo || L.contaForca) && L.data <= fim) out.push({ conta: L.contaPes, v: -(+L.valor || 0), data: L.data, d: 'Empréstimo concedido do seu bolso · ' + esc(cliNome(L.cliente)) });
@@ -842,12 +842,12 @@ const contasBloco = t => { const ks = ctList(t), sd = t === 'e' ? saldosEmp(TISO
   return `<div class="sec"><h3>${t === 'e' ? 'Onde está o caixa da empresa' : 'Onde está o caixa pessoal'}</h3><span><button class="lnk" data-ctedit="${t}">editar contas</button></span></div>
   <div class="contas">${ks.map(k => `<div class="conta" data-ctmov="${t}:${esc(k.id)}" role="button" tabindex="0"><span>${esc(k.nome)}</span><b style="${sd[k.id] < 0 ? 'color:var(--bad)' : ''}">${R$(sd[k.id])}</b></div>`).join('')}
   <button class="btn conta-tr" data-transf="${t}">⇄ Transferir</button></div>`; };
-function invSaldo(I) { let s = +I.saldoBase || 0; for (const l of S.pl) if (l.inv === I.id && l.data > I.dataBase && l.data <= TISO) s += (l.tipo === 'aporte' ? 1 : l.tipo === 'resgate' ? -1 : 0) * (+l.valor || 0); return s; }
+function invSaldo(I) { let s = +I.saldoBase || 0; for (const l of S.pl) if (l.inv === I.id && l.data <= TISO && (l.data > I.dataBase || (l.data === I.dataBase && I.baseTs && (l.criado || '') > I.baseTs))) s += (l.tipo === 'aporte' ? 1 : l.tipo === 'resgate' ? -1 : 0) * (+l.valor || 0); return s; }
 function receberPes() { const c = pesCfg(); return S.pl.filter(l => (l.tipo === 'receita' || l.tipo === 'entrada') && l.data > TISO && l.data > c.dataSaldo).reduce((s, l) => s + (+l.valor || 0), 0); }
 function gastosAbertos() { const c = pesCfg(); return consAbertos() + faturas().filter(f => !f.pago || f.dataPag > TISO).reduce((s, f) => s + f.total, 0) + S.pl.filter(l => l.tipo === 'saida' && l.data > TISO && l.data > c.dataSaldo).reduce((s, l) => s + (+l.valor || 0), 0); }
 function patrimonioPes() { const caixa = caixaPes(TISO), inv = S.inv.reduce((s, I) => s + invSaldo(I), 0), receber = receberPes(), gastos = gastosAbertos();
   let cons = 0, consPago = 0, consCred = 0; for (const C of S.cons || []) { const k = consInfo(C); if (k.contemplado) consCred += k.creditoCont; else consPago += k.pago; }
-  cons = consPago + consCred; return { caixa, inv, receber, gastos, cons, consPago, consCred, consDev: 0, total: caixa + inv + receber - gastos + cons }; }
+  cons = consPago + consCred; const imob = imovelTot().equity; return { caixa, inv, receber, gastos, cons, consPago, consCred, consDev: 0, imob, total: caixa + inv + receber - gastos + cons + imob }; }
 function pesStats(mes) {
   const [y, m] = mes.split('-').map(Number), a = ISO(new Date(Date.UTC(y, m - 1, 1))), b = ISO(new Date(Date.UTC(y, m, 0)));
   const L = S.pl.filter(l => l.data >= a && l.data <= b), sum = (arr) => arr.reduce((s, l) => s + (+l.valor || 0), 0);
@@ -855,16 +855,16 @@ function pesStats(mes) {
     + PAGR().filter(x => x.destino === 'pessoal' && x.data >= a && x.data <= b).reduce((s, x) => s + (+x.valor || 0) + (+x.amort || 0) + (+x.mora || 0), 0);
   const cart = {}; for (const k of CARTOES_()) cart[k] = 0; for (const f of faturas()) if (f.mesRef === mes) cart[f.cartao] = (cart[f.cartao] || 0) + f.total;
   const naEmp = S.cx.filter(x => x.tipo === 'aporte' && x.data >= a && x.data <= b).reduce((s, x) => s + (+x.valor || 0), 0) + S.emp.filter(x => x.origem === 'pessoal' && !x.reneg && x.data >= a && x.data <= b).reduce((s, x) => s + (+x.valor || 0), 0);
-  const rec = sum(L.filter(l => l.tipo === 'receita')) + ret, ent = sum(L.filter(l => l.tipo === 'entrada')), apo = sum(L.filter(l => l.tipo === 'aporte')), sai = sum(L.filter(l => l.tipo === 'saida')) + naEmp;
+  const imov = sum(L.filter(l => l.tipo === 'imovel' && !l.semCaixa)), rec = sum(L.filter(l => l.tipo === 'receita')) + ret, ent = sum(L.filter(l => l.tipo === 'entrada')), apo = sum(L.filter(l => l.tipo === 'aporte')), sai = sum(L.filter(l => l.tipo === 'saida')) + naEmp;
   const cartTot = Object.values(cart).reduce((a, b) => a + b, 0);
-  return { a, b, rec, ret, ent, apo, sai, cart, cartTot, sobra: rec + ent - cartTot - apo - sai };
+  return { a, b, rec, ret, ent, apo, sai, imov, cart, cartTot, sobra: rec + ent - cartTot - apo - sai - imov };
 }
-const TIPOL = { receita: 'Receita', compra: 'Compra no crédito', cartao: 'Fatura do cartão', aporte: 'Aporte', resgate: 'Resgate', saida: 'Outra saída', entrada: 'Outra entrada', transf: 'Transferência entre contas' };
+const TIPOL = { receita: 'Receita', compra: 'Compra no crédito', cartao: 'Fatura do cartão', aporte: 'Aporte', resgate: 'Resgate', saida: 'Outra saída', entrada: 'Outra entrada', transf: 'Transferência entre contas', imovel: 'Pagamento do imóvel' };
 const movRota = x => x.tipo === 'transf' ? `${esc(ctNome('e', x.conta))} → ${esc(ctNome('e', x.contaDest))}` : x.tipo === 'retirada' ? `${esc(ctNome('e', x.conta))} → ${esc(ctNome('p', x.contaPes))} (pessoal)` : x.tipo === 'aporte' ? `${esc(ctNome('p', x.contaPes))} (pessoal) → ${esc(ctNome('e', x.conta))}` : esc(ctNome('e', x.conta));
 V.pessoal = () => {
   const mes = S.pesMes || TISO.slice(0, 7), st = pesStats(mes), P_ = patrimonioPes(), c = pesCfg();
   const metaTot = S.inv.reduce((s, I) => s + (+I.meta || 0), 0);
-  const invRows = S.inv.map(I => { const ap = S.pl.filter(l => l.inv === I.id && l.tipo === 'aporte' && l.data >= st.a && l.data <= st.b).reduce((s, l) => s + (+l.valor || 0), 0); const meta = +I.meta || 0, pc = meta ? Math.min(1, ap / meta) : 0;
+  const invRows = S.inv.filter(I => !I.encerrado).map(I => { const ap = S.pl.filter(l => l.inv === I.id && l.tipo === 'aporte' && l.data >= st.a && l.data <= st.b).reduce((s, l) => s + (+l.valor || 0), 0); const meta = +I.meta || 0, pc = meta ? Math.min(1, ap / meta) : 0;
     const ano = S.pl.filter(l => l.inv === I.id && l.tipo === 'aporte' && l.data.slice(0, 4) === mes.slice(0, 4)).reduce((s, l) => s + (+l.valor || 0), 0);
     return `<div class="row" data-inv="${I.id}" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="nm">${esc(I.nome)}${I.inst ? ' <span class="meta">· ' + esc(I.inst) + '</span>' : ''}</div>
     <div class="meta">${meta ? `Meta do mês ${R$(meta)} · aportado ${R$(ap)}${ap < meta ? ' · faltam ' + R$(meta - ap) : ' · meta batida'}` : `Sem meta mensal · aportado no mês ${R$(ap)}`} · no ano ${R0(ano)}</div>
@@ -876,18 +876,19 @@ V.pessoal = () => {
   const invNome = id => S.inv.find(I => I.id === id)?.nome || 'investimento';
   const lrow = l => { if (l.tipo === 'compra') { const n = +l.n || 1; return `<div class="row" data-compra="${l.id}"><div><div class="nm">${esc(l.desc || 'Compra no crédito')}</div><div class="meta">${esc(l.cartao)} · ${dBR(l.data)} · ${n > 1 ? n + '× ' + R$(parcelasCompra(l)[0].v) + ' a partir de ' + mesLab(parcelasCompra(l)[0].mesRef) : 'fatura de ' + mesLab(parcelasCompra(l)[0].mesRef)}</div></div><div class="val">−${R$(l.valor)}</div></div>`; }
     if (l.tipo === 'transf') return `<div class="row" data-pl="${l.id}"><div><div class="nm">Transferência${l.desc ? ' · ' + esc(l.desc) : ''}</div><div class="meta">${esc(ctNome('p', l.conta))} → ${esc(ctNome('p', l.contaDest))} · ${dBR(l.data)}</div></div><div class="val" style="color:var(--mut)">${R$(l.valor)}</div></div>`;
-    const neg = l.tipo === 'cartao' || l.tipo === 'aporte' || l.tipo === 'saida';
-    const meta = l.tipo === 'cartao' ? `${esc(l.cartao)} · ref. ${mesLab(l.mesRef)} · ${l.pago ? 'paga em ' + dBR(l.data) : 'em aberto · vence ' + dBR(l.data)}` : (l.tipo === 'aporte' || l.tipo === 'resgate' ? esc(invNome(l.inv)) + ' · ' : '') + dBR(l.data) + (CT_P().length > 1 ? ' · ' + esc(ctNome('p', l.conta)) : '');
+    const neg = l.tipo === 'cartao' || l.tipo === 'aporte' || l.tipo === 'saida' || l.tipo === 'imovel';
+    const meta = l.tipo === 'cartao' ? `${esc(l.cartao)} · ref. ${mesLab(l.mesRef)} · ${l.pago ? 'paga em ' + dBR(l.data) : 'em aberto · vence ' + dBR(l.data)}` : (l.tipo === 'aporte' || l.tipo === 'resgate' ? esc(invNome(l.inv)) + ' · ' : l.tipo === 'imovel' ? esc(imById(l.imovel)?.nome || 'imóvel') + (l.semCaixa ? ' · fora do caixa' : '') + ' · ' : '') + dBR(l.data) + (CT_P().length > 1 ? ' · ' + esc(ctNome('p', l.conta)) : '');
     return `<div class="row" data-pl="${l.id}"><div><div class="nm">${TIPOL[l.tipo]}${l.desc ? ' · ' + esc(l.desc) : ''}${l.tipo === 'cartao' && !l.pago ? ' <span class="tag t-Vencehoje">Em aberto</span>' : ''}</div><div class="meta">${meta}</div></div><div class="val" style="color:${neg ? 'var(--ink)' : 'var(--ok)'}">${neg ? '−' : '+'}${R$(l.valor)}</div></div>`; };
   const hist = []; { const [y, m] = mes.split('-').map(Number); for (let k = -5; k <= 0; k++) { const d = new Date(Date.UTC(y, m - 1 + k, 1)); const mm = ISO(d).slice(0, 7); hist.push({ mm, ...pesStats(mm) }); } }
-  return `<div class="bar"><h2>Gestão pessoal</h2><button class="btn" data-pcfg>Contas e cartões</button></div>
+  return `<div class="bar"><h2>Gestão pessoal</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-go="patrimonio">Patrimônio</button><button class="btn" data-pcfg>Contas e cartões</button></span></div>
   <div class="cards">
    <div class="card"><span>Caixa pessoal</span><b>${R0(P_.caixa)}</b><em>desde ${dBR(c.dataSaldo)}</em></div>
    <div class="card"><span>Investimentos</span><b>${R0(P_.inv)}</b><em>${S.inv.length} aplicaç${S.inv.length === 1 ? 'ão' : 'ões'}</em></div>
    <div class="card"><span>Receitas a receber</span><b style="color:var(--ok)">${R0(P_.receber)}</b><em>lançadas com data futura</em></div>
    <div class="card"><span>Gastos em aberto</span><b style="color:var(--bad)">−${R0(P_.gastos)}</b><em>faturas não pagas${consAbertos() ? ', parcela do consórcio' : ''} e saídas futuras</em></div>
    ${(S.cons || []).length ? `<div class="card"><span>Consórcio</span><b>${R0(P_.cons)}</b><em>${[P_.consPago ? R0(P_.consPago) + ' pago até agora' : '', P_.consCred ? R0(P_.consCred) + ' de crédito contemplado' : ''].filter(Boolean).join(' + ') || 'nada pago ainda'}</em></div>` : ''}
-   <div class="card"><span>Patrimônio pessoal</span><b>${R0(P_.total)}</b><em>caixa + investimentos${P_.cons ? ' + consórcio' : ''} + a receber − gastos em aberto</em></div>
+   ${P_.imob ? `<button class="card card-btn" data-go="patrimonio"><span>Imóveis</span><b>${R0(P_.imob)}</b><em>patrimônio imobilizado (valor − dívida)</em></button>` : ''}
+   <button class="card card-btn" data-go="patrimonio"><span>Patrimônio pessoal</span><b>${R0(P_.total)}</b><em>${P_.imob ? `líquido ${R0(P_.total - P_.imob)} + imobilizado ${R0(P_.imob)}` : `caixa + investimentos${P_.cons ? ' + consórcio' : ''} + a receber − gastos em aberto`} · ver ›</em></button>
    <div class="card"><span>Meta de aporte mensal</span><b>${R0(metaTot)}</b><em>${R0(S.inv.reduce((s, I) => s + S.pl.filter(l => l.inv === I.id && l.tipo === 'aporte' && l.data >= st.a && l.data <= st.b).reduce((a, l) => a + (+l.valor || 0), 0), 0))} aportado em ${mesLab(mes)}</em></div>
   </div>
   ${contasBloco('p')}
@@ -900,7 +901,8 @@ V.pessoal = () => {
    ${(S.cons || []).filter(C => C.status === 'contemplado').map(C => { const k = consInfo(C), pg = S.pl.filter(l => l.cons === C.id && l.tipo === 'saida' && l.data.slice(0, 7) === mes), v = pg.reduce((s, l) => s + (+l.valor || 0), 0), venc = `${mes}-${String(Math.min(28, +C.diaVenc || 10)).padStart(2, '0')}`;
      return `<button class="card card-btn" data-cons="${C.id}"><span>${esc(C.nome)}</span><b>${R0(pg.length ? v : k.parc)}</b><em>${pg.length ? 'paga em ' + dBR(pg[0].data) : mes === TISO.slice(0, 7) || mes > TISO.slice(0, 7) ? 'em aberto · vence ' + dBR(venc) : 'sem parcela lançada'} ›</em></button>`; }).join('')}
    <div class="card"><span>Aportes</span><b>${R0(st.apo)}</b><em>${metaTot ? pct(st.apo / metaTot) + ' da meta' : 'sem meta definida'}</em></div>
-   <div class="card"><span>Sobra do mês</span><b style="color:${st.sobra < 0 ? 'var(--bad)' : 'var(--ink)'}">${R0(st.sobra)}</b><em>receitas − cartões − aportes − saídas</em></div>
+   ${st.imov ? `<button class="card card-btn" data-go="patrimonio"><span>Imóvel</span><b>${R0(st.imov)}</b><em>pago no mês · vira patrimônio, não gasto</em></button>` : ''}
+   <div class="card"><span>Sobra do mês</span><b style="color:${st.sobra < 0 ? 'var(--bad)' : 'var(--ink)'}">${R0(st.sobra)}</b><em>receitas − cartões − aportes${st.imov ? ' − imóvel' : ''} − saídas</em></div>
   </div>
   <div class="sec"><h3>Investimentos e metas</h3><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-new-inv>+ Investimento</button><button class="btn" data-new-cons>+ Consórcio</button></span></div>
   <div class="list bars">${invRows || '<div class="empty">Cadastre a Caixinha e o CDB para acompanhar as metas.</div>'}${(S.cons || []).map(consRow).join('')}</div>
@@ -908,7 +910,7 @@ V.pessoal = () => {
   <div class="list">${fatM.map(f => `<div class="row" data-fat="${esc(f.cartao)}|${f.mesRef}"><div><div class="nm">Fatura ${esc(f.cartao)}${f.pago ? '' : ' <span class="tag t-Vencehoje">Em aberto</span>'}</div><div class="meta">${f.pago ? 'paga em ' + dBR(f.dataPag) : 'vence ' + dBR(f.venc)} · ${f.compras.length} compra${f.compras.length === 1 ? '' : 's'}${f.manual ? ' + ' + R$(f.manual) + ' lançado à mão' : ''} · ver itens ›</div></div><div class="val">−${R$(f.total)}</div></div>`).join('')}${mL.map(lrow).join('')}${retL.map(x => `<div class="row" style="cursor:default"><div><div class="nm">Retirada da Tavares &amp; Co.${x.desc ? ' · ' + esc(x.desc) : ''}</div><div class="meta">${dBR(x.data)} · lançada na aba Caixa</div></div><div class="val" style="color:var(--ok)">+${R$(x.valor)}</div></div>`).join('')}${mL.length + retL.length + fatM.length ? '' : '<div class="empty">Nada lançado neste mês.</div>'}</div>
   <div class="sec"><h3>Últimos 6 meses</h3></div>
   <div class="list mres">${hist.slice().reverse().map(h => {
-    const rec = h.rec + h.ent, cart = h.cartTot, sai = Math.max(0, r2(rec - cart - h.apo - h.sobra)), vazio = !rec && !cart && !h.apo && !sai;
+    const rec = h.rec + h.ent, cart = h.cartTot, sai = Math.max(0, r2(rec - cart - h.apo - (h.imov || 0) - h.sobra)), vazio = !rec && !cart && !h.apo && !sai;
     const tot = Math.max(rec, cart + h.apo + sai, 1), w = v => (100 * v / tot).toFixed(1) + '%';
     return `<div class="row mrow${h.mm === mes ? ' cur' : ''}" data-pmesgo="${h.mm}"><div>
      <div class="nm">${mesLab(h.mm)}${h.mm === mes ? ' <span class="tag t-Renegociado">em tela</span>' : ''}</div>
@@ -928,7 +930,7 @@ function sheetPL(tipo, id, invId) {
   <form id="fpl" class="stack" data-id="${id || ''}">
    ${tipos.length > 1 ? `<label>Tipo<select name="tipo">${tipos.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>` : `<input type="hidden" name="tipo" value="${tipo}">`}
    ${tipo === 'cartao' ? `<div class="grid2"><label>Cartão<select name="cartao">${CARTOES_().map(k => `<option${l.cartao === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label><label>Mês da fatura<input name="mesRef" type="month" value="${esc(l.mesRef)}"></label></div>` : ''}
-   ${tipo === 'aporte' || tipo === 'saida' ? `<label id="invWrap" style="${tipo === 'saida' ? 'display:none' : ''}">Investimento<select name="inv"><option value="">Selecione…</option>${S.inv.map(I => `<option value="${I.id}"${I.id === l.inv ? ' selected' : ''}>${esc(I.nome)}</option>`).join('')}</select></label>` : tipo === 'resgate' ? `<label>Investimento<select name="inv">${S.inv.map(I => `<option value="${I.id}"${I.id === l.inv ? ' selected' : ''}>${esc(I.nome)}</option>`).join('')}</select></label>` : ''}
+   ${tipo === 'aporte' || tipo === 'saida' ? `<label id="invWrap" style="${tipo === 'saida' ? 'display:none' : ''}">Investimento<select name="inv"><option value="">Selecione…</option>${S.inv.filter(I => !I.encerrado || I.id === l.inv).map(I => `<option value="${I.id}"${I.id === l.inv ? ' selected' : ''}>${esc(I.nome)}</option>`).join('')}</select></label>` : tipo === 'resgate' ? `<label>Investimento<select name="inv">${S.inv.filter(I => !I.encerrado || I.id === l.inv).map(I => `<option value="${I.id}"${I.id === l.inv ? ' selected' : ''}>${esc(I.nome)}</option>`).join('')}</select></label>` : ''}
    <div class="grid2"><label>Valor<input name="valor" type="number" step="0.01" min="0" required value="${l.valor ?? ''}"></label><label>${tipo === 'cartao' ? 'Pagamento / vencimento' : 'Data'}<input name="data" type="date" required value="${l.data}"></label></div>
    ${tipo === 'cartao' ? `<label class="check"><input type="checkbox" name="pago"${l.pago ? ' checked' : ''}> Fatura paga (sai do caixa pessoal na data acima)</label>` : ''}
    ${tipo === 'transf' ? `<div class="grid2"><label>De<select name="conta">${ctOpts('p', l.conta)}</select></label><label>Para<select name="contaDest">${ctOpts('p', l.contaDest)}</select></label></div>`
@@ -952,11 +954,221 @@ function sheetInv(id) {
    <div class="grid2"><label>Nome<input name="nome" required value="${esc(I.nome || '')}" placeholder="Caixinha AP, CDB…"></label><label>Instituição<input name="inst" value="${esc(I.inst || '')}"></label></div>
    <div class="grid2"><label>Meta de aporte mensal<input name="meta" type="number" step="0.01" min="0" value="${I.meta || ''}"></label>
    <label>${id ? 'Atualizar saldo (com rendimento)' : 'Saldo atual'}<input name="saldo" type="number" step="0.01" min="0" placeholder="${id ? 'deixe vazio para manter' : '0,00'}"></label></div>
-   ${id ? '<p class="note">Ao informar o saldo do extrato, ele vira a nova base de hoje (inclui rendimentos e aportes até hoje).</p>' : ''}
+   ${id ? '<p class="note">Ao informar o saldo do extrato, ele vira a nova base de hoje (inclui rendimentos e movimentos até agora; aportes e resgates lançados depois disso entram no saldo).</p>' : ''}
    <button class="btn pri" type="submit">Salvar</button>
   </form>
   ${id ? `<div class="sec"><h3>Aportes e resgates</h3><span>${hist.length}</span></div><div class="list">${hist.length ? hist.map(l => `<div class="row" data-pl="${l.id}"><div><div class="nm">${TIPOL[l.tipo]}</div><div class="meta">${dBR(l.data)}${l.desc ? ' · ' + esc(l.desc) : ''}</div></div><div class="val">${l.tipo === 'resgate' ? '−' : '+'}${R$(l.valor)}</div></div>`).join('') : '<div class="empty">Nenhum aporte ainda.</div>'}</div>
   <div style="margin-top:22px"><button class="btn del" data-del-inv="${id}">Excluir investimento</button></div>` : ''}`);
+}
+/* ---------- patrimônio imobilizado: imóveis (na planta ou prontos) ---------- */
+const IMTIPO = { entrada: 'Entrada', mensal: 'Mensal', intermediaria: 'Intermediária', chaves: 'Chaves', outra: 'Outra' };
+const mesAdd = (m, k) => { const [y, mm] = m.split('-').map(Number); return ISO(new Date(Date.UTC(y, mm - 1 + k, 1))).slice(0, 7); };
+const mesDif = (a, b) => { const [y1, m1] = a.split('-').map(Number), [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+const aaMes = aa => Math.pow(1 + (+aa || 0) / 100, 1 / 12) - 1;
+const imById = id => (S.imov || []).find(x => x.id === id);
+/* Correção do contrato: variação do INCC desde o mês-base até 2 meses antes da data; depois do habite-se, IPCA + juros ao mês.
+   Usa o índice realizado do mês quando informado; senão, a projeção anual cadastrada. */
+function imFator(I, data) {
+  const c = I.cor || {}, base = c.base || String(I.dataCompra || TISO).slice(0, 7), ref = mesAdd(String(data).slice(0, 7), -2);
+  if (ref <= base) return 1;
+  const hab = String(I.habite || I.chavesPrev || '').slice(0, 7), idx = c.idx || {};
+  const iIncc = aaMes(c.incc ?? 6), iIpca = aaMes(c.ipca ?? 4.5), j = (c.jurosPos ?? 1) / 100;
+  let f = 1;
+  for (let m = mesAdd(base, 1); m <= ref; m = mesAdd(m, 1)) {
+    const pos = hab && m > hab, real = idx[(pos ? 'ipca:' : 'incc:') + m];
+    f *= 1 + (real != null && real !== '' ? +real / 100 : (pos ? iIpca : iIncc)); if (pos) f *= 1 + j;
+  }
+  return f;
+}
+function imPagos(I) { const m = {}; for (const l of S.pl) if (l.tipo === 'imovel' && l.imovel === I.id) (m[l.parc] = m[l.parc] || []).push(l); return m; }
+function imFin(I, fHoje) {
+  const F = I.fin || {}, V = +F.valor || 0; if (!V) return null;
+  const n = Math.max(1, +F.prazo || 360), i = F.taxaTipo === 'efetiva' ? aaMes(F.taxa) : (+F.taxa || 0) / 1200, sac = F.sistema === 'sac';
+  const pmt = i ? V * i / (1 - Math.pow(1 + i, -n)) : V / n;
+  const saldoApos = k => { k = Math.max(0, Math.min(n, k)); return sac ? V - k * V / n : (i ? V * Math.pow(1 + i, k) - pmt * (Math.pow(1 + i, k) - 1) / i : V - k * pmt); };
+  const parc = k => sac ? V / n + saldoApos(k - 1) * i : pmt; // k = 1..n, sem encargos
+  const enc = F.parcelaIni ? Math.max(0, r2(+F.parcelaIni - parc(1))) : (+F.encargos || 0);
+  const dia = String(Math.min(28, +F.dia || 8)).padStart(2, '0');
+  const ini = F.inicio || (I.chavesPrev ? mesAdd(I.chavesPrev.slice(0, 7), 1) + '-' + dia : '');
+  const venc = k => mesAdd(ini.slice(0, 7), k - 1) + '-' + ini.slice(8, 10);
+  let k = 0; if (ini && TISO >= ini) { k = mesDif(ini.slice(0, 7), TISO.slice(0, 7)) + (TISO.slice(8) >= ini.slice(8) ? 1 : 0); k = Math.min(n, k); }
+  const assinado = F.assinatura && F.assinatura <= TISO, fAss = F.assinatura ? imFator(I, F.assinatura) : fHoje;
+  const difFin = r2(V * Math.max(0, fAss - 1)); // diferença de financiamento: correção da parte financiada até a assinatura
+  const saldoBanco = r2(saldoApos(k)), obra = Math.min(100, Math.max(0, +I.obraPct || 0)) / 100;
+  const jurosObra = r2(V * obra * i + enc);
+  const faseObra = !ini || TISO < ini;
+  // dívida ligada ao financiamento: antes de assinar, a parte financiada ainda é devida à construtora (corrigida)
+  const divida = assinado ? saldoBanco + difFin : r2(V * fHoje);
+  let jurosRest = 0; for (let q = k + 1; q <= n; q++) jurosRest += saldoApos(q - 1) * i;
+  return { V, n, i, pmt, sac, enc, ini, venc, parc, saldoApos, k, saldoBanco, difFin, assinado, jurosObra, faseObra, divida, jurosRest: r2(jurosRest), obra };
+}
+function imCustos(I) {
+  const t = I.tx || {}, preco = +I.preco || 0, base = +t.base || preco, fin = +(I.fin || {}).valor || 0;
+  const aliq = (t.aliq ?? 2) / 100, aliqFin = (t.aliqFin ?? 0.5) / 100, lim = t.limFin ?? 50000;
+  const parteFin = Math.min(fin, lim, base), itbi = r2(parteFin * aliqFin + (base - parteFin) * aliq);
+  const cart = r2(preco * (t.cart ?? 1) / 100);
+  return [{ id: 'itbi', nome: 'ITBI (estimado)', v: itbi, det: `${pct(aliqFin)} sobre ${R0(parteFin)} financiado · ${pct(aliq)} sobre ${R0(base - parteFin)}` },
+    { id: 'cartorio', nome: 'Cartório / registro (estimado)', v: cart, det: `${(t.cart ?? 1).toLocaleString('pt-BR')}% do preço` },
+    ...(+I.corretagem ? [{ id: 'corretagem', nome: 'Corretagem', v: +I.corretagem, det: 'paga direto ao corretor' }] : [])];
+}
+function imInfo(I) {
+  const pg = imPagos(I), fHoje = imFator(I, TISO), somaL = ls => r2((ls || []).reduce((s, l) => s + (+l.valor || 0), 0));
+  const fixa = p => p.tipo === 'entrada' && (I.cor || {}).entradaFixa !== false;
+  const parcelas = (I.fluxo || []).slice().sort((a, b) => a.venc.localeCompare(b.venc)).map((p, ix) => {
+    const ls = pg[p.id] || [], fV = fixa(p) ? 1 : imFator(I, p.venc);
+    return { ...p, ix: ix + 1, ls, pago: somaL(ls), quit: ls.length > 0, proj: r2(p.valor * fV), hoje: r2(p.valor * (fixa(p) ? 1 : Math.min(fV, fHoje))) };
+  });
+  const abertas = parcelas.filter(p => !p.quit);
+  const saldoMrv = r2(abertas.reduce((s, p) => s + p.hoje, 0)), projMrv = r2(abertas.reduce((s, p) => s + p.proj, 0));
+  const pagoMrv = r2(parcelas.reduce((s, p) => s + p.pago, 0)), origTot = r2(parcelas.reduce((s, p) => s + (+p.valor || 0), 0));
+  const fin = imFin(I, fHoje), custos = imCustos(I).map(c => ({ ...c, ls: pg[c.id] || [], pago: somaL(pg[c.id]) }));
+  const pagoFin = r2(Object.keys(pg).filter(k => k.startsWith('fin:') || k.startsWith('jo:')).reduce((s, k) => s + somaL(pg[k]), 0));
+  const pagoCustos = r2(custos.reduce((s, c) => s + c.pago, 0));
+  const valor = r2(+I.valorMercado || (+I.preco || 0) * ((I.cor || {}).valorizar === false ? 1 : fHoje));
+  const divida = r2(saldoMrv + (fin ? fin.divida : 0)), equity = r2(valor - divida);
+  const vencidas = abertas.filter(p => p.venc < TISO);
+  return { parcelas, abertas, vencidas, saldoMrv, projMrv, pagoMrv, origTot, fin, custos, pagoFin, pagoCustos, pagoTot: r2(pagoMrv + pagoFin + pagoCustos), valor, divida, equity, fHoje };
+}
+function imovelTot() { let valor = 0, divida = 0, equity = 0; for (const I of S.imov || []) { const k = imInfo(I); valor += k.valor; divida += k.divida; equity += k.equity; } return { valor, divida, equity }; }
+function imProximos(I, k, dias) {
+  const lim = ISO(addD(TODAY, dias)), out = [];
+  for (const p of k.abertas) if (p.venc <= lim) out.push({ data: p.venc, nome: `${IMTIPO[p.tipo]} ${p.tipo === 'mensal' ? p.n || '' : ''}`.trim() + ' · construtora', v: p.proj, parc: p.id, atras: p.venc < TISO });
+  const F = k.fin; if (F) {
+    if (F.faseObra) { const m = TISO.slice(0, 7); if (F.assinado && !(imPagos(I)['jo:' + m] || []).length && F.jurosObra > 0) out.push({ data: m + '-' + String(Math.min(28, +(I.fin || {}).dia || 8)).padStart(2, '0'), nome: 'Juros de obra (estimado)', v: F.jurosObra, parc: 'jo:' + m }); }
+    else for (let q = F.k; q <= Math.min(F.n, F.k + 2); q++) { if (q < 1) continue; const d = F.venc(q), pid = 'fin:' + q; if (d <= lim && !(imPagos(I)[pid] || []).length) out.push({ data: d, nome: `Financiamento ${q}/${F.n}`, v: r2(F.parc(q) + F.enc), parc: pid, atras: d < TISO }); }
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+V.patrimonio = () => {
+  const P_ = patrimonioPes(), liq = P_.total - P_.imob, T = imovelTot(), tot = Math.max(1, Math.abs(liq) + Math.max(0, P_.imob));
+  const rows = (S.imov || []).map(I => { const k = imInfo(I), q = k.valor ? Math.max(0, Math.min(1, k.equity / k.valor)) : 0;
+    return `<div class="row" data-imovel="${I.id}" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="nm">${esc(I.nome)}${k.vencidas.length ? ' <span class="tag t-Ematraso">' + k.vencidas.length + ' vencida' + (k.vencidas.length > 1 ? 's' : '') + '</span>' : ''}</div>
+    <div class="meta">vale ${R0(k.valor)} · deve ${R0(k.divida)} · pago ${R0(k.pagoTot)}${I.chavesPrev && I.chavesPrev > TISO ? ' · chaves ' + dBR(I.chavesPrev) : ''}</div>
+    <div class="bars"><div class="b"><i style="width:${(q * 100).toFixed(1)}%"></i></div></div></div>
+    <div class="val">${R$(k.equity)}<div class="meta">seu no imóvel</div></div></div>`; }).join('');
+  return `<div class="bar"><h2>Patrimônio</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-go="pessoal">‹ Pessoal</button><button class="btn pri" data-new-im>+ Imóvel</button></span></div>
+  <div class="cards">
+   <div class="card"><span>Patrimônio total</span><b>${R0(P_.total)}</b><em>líquido + imobilizado</em></div>
+   <div class="card"><span>Patrimônio líquido</span><b>${R0(liq)}</b><em>dinheiro e aplicações: caixa, investimentos, consórcio, a receber − gastos em aberto</em></div>
+   <div class="card"><span>Patrimônio imobilizado</span><b>${R0(P_.imob)}</b><em>a parte que já é sua nos imóveis (valor − dívida)</em></div>
+   <div class="card"><span>Valor dos imóveis</span><b>${R0(T.valor)}</b><em>dívida ligada: ${R0(T.divida)}</em></div>
+  </div>
+  <div style="margin:6px 0 4px"><div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)"><i style="width:${(100 * Math.max(0, liq) / tot).toFixed(1)}%;background:var(--gold)"></i><i style="width:${(100 * Math.max(0, P_.imob) / tot).toFixed(1)}%;background:var(--ink);opacity:.55"></i></div>
+   <div class="meta" style="display:flex;justify-content:space-between;margin-top:8px"><span>■ líquido ${pct(Math.max(0, liq) / tot)}</span><span>imobilizado ${pct(Math.max(0, P_.imob) / tot)} ■</span></div></div>
+  <div class="sec"><h3>Imóveis</h3><span>${(S.imov || []).length}</span></div>
+  <div class="list bars">${rows || '<div class="empty">Cadastre o apartamento para acompanhar o fluxo da construtora, o financiamento e o quanto dele já é seu.</div>'}</div>
+  <div class="sec"><h3>Composição do líquido</h3></div>
+  <div class="list">${[['Caixa pessoal', P_.caixa], ['Investimentos', P_.inv], ['Consórcio', P_.cons], ['Receitas a receber', P_.receber], ['Gastos em aberto', -P_.gastos]].filter(x => x[1]).map(([n, v]) => `<div class="row" style="cursor:default"><div><div class="nm">${n}</div></div><div class="val" style="${v < 0 ? 'color:var(--bad)' : ''}">${v < 0 ? '−' : ''}${R$(Math.abs(v))}</div></div>`).join('')}</div>
+  <p class="note">Pagamentos do imóvel saem do caixa, mas não somem do patrimônio: viram patrimônio imobilizado. O valor do imóvel é o que você informar como valor de mercado; sem ele, o preço do contrato corrigido pelo mesmo índice das parcelas. O patrimônio imobilizado entra no Patrimônio pessoal e, por ele, nos outros ativos do Capital.</p>`;
+};
+V.imovel = () => {
+  const I = imById(S.imSel); if (!I) { setTimeout(() => { location.hash = 'patrimonio'; }); return ''; }
+  const k = imInfo(I), F = k.fin, prox = imProximos(I, k, 45), q = k.valor ? Math.max(0, Math.min(1, k.equity / k.valor)) : 0;
+  const sit = p => p.quit ? `<span style="color:var(--ok)">Paga ${p.ls[0].semCaixa && !+p.pago ? '(quitada)' : 'em ' + dBR(p.ls[0].data)}</span>` : p.venc < TISO ? '<span style="color:var(--bad)">Vencida</span>' : p.venc.slice(0, 7) === TISO.slice(0, 7) ? 'Este mês' : 'A vencer';
+  const tl = [['Compra', I.dataCompra], ['Habite-se', I.habite], ['Entrega prevista', I.chavesPrev], ['Limite de entrega', I.chavesLim], ['Assinatura do financiamento', (I.fin || {}).assinatura], ['1ª parcela do financiamento', F?.ini]].filter(x => x[1]).sort((a, b) => a[1].localeCompare(b[1]));
+  let finBloco = '';
+  if (F) {
+    const lin = []; if (!F.faseObra) for (let n2 = Math.max(1, F.k); n2 <= Math.min(F.n, F.k + 11); n2++) { const pid = 'fin:' + n2, ls = imPagos(I)[pid] || []; lin.push(`<div class="row" data-impag="${I.id}|${pid}|${r2(F.parc(n2) + F.enc)}"><div><div class="nm">Parcela ${n2}/${F.n} · ${dBR(F.venc(n2))}</div><div class="meta">${ls.length ? '<span style="color:var(--ok)">Paga</span>' : F.venc(n2) < TISO ? '<span style="color:var(--bad)">Vencida</span>' : 'A vencer'} · saldo após ${R0(F.saldoApos(n2))}</div></div><div class="val">${R$(F.parc(n2) + F.enc)}</div></div>`); }
+    finBloco = `<div class="sec"><h3>Financiamento${(I.fin || {}).banco ? ' · ' + esc(I.fin.banco) : ''}</h3><span>${F.sac ? 'SAC' : 'Price'} · ${F.n} meses · ${((I.fin || {}).taxa || 0).toLocaleString('pt-BR')}% a.a.</span></div>
+    <div class="cards">
+     <div class="card"><span>${F.faseObra ? 'Valor financiado' : 'Saldo devedor no banco'}</span><b>${R0(F.faseObra ? F.V : F.saldoBanco)}</b><em>${F.faseObra ? (F.assinado ? 'assinado · liberado conforme a obra' : 'ainda devido à construtora até assinar, corrigido: ' + R0(F.V * k.fHoje)) : F.k + ' de ' + F.n + ' parcelas vencidas'}</em></div>
+     <div class="card"><span>${F.faseObra ? 'Juros de obra (estimado/mês)' : 'Parcela atual'}</span><b>${R$(F.faseObra ? F.jurosObra : F.parc(Math.max(1, F.k)) + F.enc)}</b><em>${F.faseObra ? `obra em ${Math.round(F.obra * 100)}% · ${R0(F.enc)} de seguros e tarifas` : 'inclui ' + R0(F.enc) + ' de seguros e tarifas'}</em></div>
+     <div class="card"><span>1ª parcela de amortização</span><b>${F.ini ? R$(F.parc(1) + F.enc) : '—'}</b><em>${F.ini ? 'a partir de ' + dBR(F.ini) : 'informe a data de início'}</em></div>
+     <div class="card"><span>Juros ainda a pagar</span><b>${R0(F.jurosRest)}</b><em>se seguir o prazo todo, sem amortizar antes</em></div>
+     ${F.difFin ? `<div class="card"><span>Diferença de financiamento</span><b style="color:var(--bad)">${R0(F.difFin)}</b><em>correção da parte financiada até a assinatura, cobrada pela construtora</em></div>` : ''}
+    </div>
+    ${F.faseObra ? (!F.assinado ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn gold" data-impag="${I.id}|jo:${TISO.slice(0, 7)}|${F.jurosObra}">Lançar juros de obra de ${mesLab(TISO.slice(0, 7))}</button></div>`) : `<div class="list">${lin.join('')}</div>`}`;
+  }
+  return `<div class="bar"><h2>${esc(I.nome)}</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-go="patrimonio">‹ Patrimônio</button><button class="btn" data-imedit="${I.id}">Editar</button></span></div>
+  ${I.endereco || I.construtora ? `<p class="note" style="margin-top:-6px">${esc([I.construtora, I.endereco].filter(Boolean).join(' · '))}</p>` : ''}
+  <div class="cards">
+   <div class="card"><span>Valor do imóvel</span><b>${R0(k.valor)}</b><em>${+I.valorMercado ? 'valor de mercado informado' : 'preço ' + R0(I.preco) + ((I.cor || {}).valorizar === false ? '' : ' corrigido (' + pct(k.fHoje - 1) + ')')}</em></div>
+   <div class="card"><span>Seu patrimônio no imóvel</span><b>${R0(k.equity)}</b><em>${pct(q)} do valor · valor − dívida</em></div>
+   <div class="card"><span>Deve à construtora</span><b>${R0(k.saldoMrv)}</b><em>${k.abertas.length} parcelas em aberto, corrigidas até hoje · projetado até o fim ${R0(k.projMrv)}</em></div>
+   <div class="card"><span>Pago até hoje</span><b>${R0(k.pagoTot)}</b><em>construtora ${R0(k.pagoMrv)}${k.pagoFin ? ' · banco ' + R0(k.pagoFin) : ''}${k.pagoCustos ? ' · taxas ' + R0(k.pagoCustos) : ''}</em></div>
+  </div>
+  <div class="bars" style="margin:4px 0 6px"><div class="b"><i style="width:${(q * 100).toFixed(1)}%"></i></div></div><div class="meta">${pct(q)} do imóvel já é seu</div>
+  ${tl.length ? `<div class="sec"><h3>Linha do tempo</h3></div><div class="list">${tl.map(([n, d]) => `<div class="row" style="cursor:default"><div><div class="nm">${n}</div></div><div class="val" style="${d < TISO ? 'color:var(--mut)' : ''}">${dBR(d)}</div></div>`).join('')}</div>` : ''}
+  <div class="sec"><h3>Próximos pagamentos</h3><span>45 dias</span></div>
+  <div class="list">${prox.length ? prox.map(x => `<div class="row" data-impag="${I.id}|${x.parc}|${x.v}"><div><div class="nm">${esc(x.nome)}${x.atras ? ' <span class="tag t-Ematraso">Vencida</span>' : ''}</div><div class="meta">${dBR(x.data)}</div></div><div class="val">${R$(x.v)}</div><div class="act"><button class="btn gold" data-impag="${I.id}|${x.parc}|${x.v}">Pagar</button></div></div>`).join('') : '<div class="empty">Nada vence nos próximos 45 dias.</div>'}</div>
+  <div class="sec"><h3>Fluxo da construtora</h3><span>original ${R0(k.origTot)} · pago ${R0(k.pagoMrv)}</span></div>
+  <p class="note">Valor corrigido = projeção para a data de vencimento (${(I.cor || {}).incc ?? 6}% a.a. de INCC até o habite-se${true ? `, depois IPCA ${(I.cor || {}).ipca ?? 4.5}% a.a. + ${((I.cor || {}).jurosPos ?? 1).toLocaleString('pt-BR')}% a.m.` : ''}; meses com índice realizado informado usam o real). Toque numa parcela para pagar.</p>
+  ${(() => { const row = p => `<div class="row" data-impag="${I.id}|${p.id}|${p.quit ? p.pago : p.proj}"><div><div class="nm">${IMTIPO[p.tipo]}${p.tipo === 'mensal' && p.n ? ' ' + p.n : ''} · ${dBR(p.venc)}</div><div class="meta">${sit(p)}${p.quit ? '' : ' · original ' + R$(p.valor)}</div></div><div class="val">${R$(p.quit ? p.pago : p.proj)}</div></div>`;
+    if (!k.parcelas.length) return '<div class="list"><div class="empty">Nenhuma parcela cadastrada. Toque em Editar e cole o fluxo do contrato.</div></div>';
+    const prox6 = k.abertas.slice(0, 6);
+    return `<div class="list">${prox6.map(row).join('') || '<div class="empty">Todas as parcelas da construtora estão pagas.</div>'}</div>
+    <details style="margin-top:10px"><summary class="meta" style="cursor:pointer;padding:6px 0">Ver todas as ${k.parcelas.length} parcelas (${k.parcelas.filter(p => p.quit).length} pagas)</summary><div class="list" style="margin-top:8px">${k.parcelas.map(row).join('')}</div></details>`; })()}
+  ${finBloco}
+  <div class="sec"><h3>Custos de aquisição</h3><span>${R0(k.custos.reduce((s, c) => s + c.v, 0))} estimado</span></div>
+  <div class="list">${k.custos.map(c => `<div class="row" data-impag="${I.id}|${c.id}|${c.ls.length ? c.pago : c.v}"><div><div class="nm">${c.nome}${c.ls.length ? ' <span class="tag t-Emdia">Pago</span>' : ''}</div><div class="meta">${c.ls.length ? 'pago ' + R$(c.pago) + ' em ' + dBR(c.ls[0].data) : esc(c.det)}</div></div><div class="val">${R$(c.ls.length ? c.pago : c.v)}</div></div>`).join('')}</div>
+  <p class="note">ITBI de São Luís: 2% sobre a base de cálculo, com 0,5% sobre a parte financiada pelo SFH até R$ 50.000 (Lei Municipal 6.289/2017). A prefeitura pode usar o valor de avaliação em vez do preço, se for maior. O cartório é uma estimativa: ajuste em Editar quando tiver o orçamento.</p>`;
+};
+/* Lê pares "data + valor" de texto colado (tabela do contrato ou uma parcela por linha), em qualquer ordem. */
+function imLerPares(txt) {
+  const out = []; let pend = null;
+  for (const m of String(txt || '').matchAll(/(\d{2})\/(\d{2})\/(\d{4})|(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+\.\d{2})/g)) {
+    const tok = m[1] ? { k: 'd', v: `${m[3]}-${m[2]}-${m[1]}` } : { k: 'v', v: +String(m[4]).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.') };
+    if (pend && pend.k !== tok.k) { out.push(pend.k === 'd' ? { venc: pend.v, valor: tok.v } : { venc: tok.v, valor: pend.v }); pend = null; } else pend = tok;
+  }
+  return out.filter(x => x.valor > 0);
+}
+const imFmtPares = (I, tipo) => (I.fluxo || []).filter(p => p.tipo === tipo).sort((a, b) => a.venc.localeCompare(b.venc)).map(p => `${dBR4(p.venc)} ${(+p.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join('\n');
+const dBR4 = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+const imIdx = (I, pre) => Object.entries((I.cor || {}).idx || {}).filter(([k2]) => k2.startsWith(pre + ':')).sort().map(([k2, v]) => `${k2.slice(pre.length + 6)}/${k2.slice(pre.length + 1, pre.length + 5)} ${String(v).replace('.', ',')}`).join('\n');
+function sheetImEdit(id) {
+  const I = id ? imById(id) : { cor: {}, fin: {}, tx: {} }, c = I.cor || {}, F = I.fin || {}, t = I.tx || {}, v = x => x == null ? '' : esc(String(x));
+  const ta = (n, l, ph, val) => `<label>${l}<textarea name="${n}" rows="${val && val.split('\n').length > 3 ? 6 : 3}" placeholder="${ph}" style="font-family:ui-monospace,Menlo,monospace;font-size:14px">${esc(val || '')}</textarea></label>`;
+  open(`<h2>${id ? 'Editar imóvel' : 'Novo imóvel'}</h2><p class="note">Preencha o que tiver; o resto pode ficar em branco e ser completado depois.</p>
+  ${id ? '' : `<details class="card" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600">Colar cadastro pronto</summary><p class="note">Cole aqui o texto do cadastro (começa com {) e toque em Preencher. Os campos abaixo são preenchidos para você revisar antes de salvar.</p><textarea id="imCad" rows="4" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea><button type="button" class="btn gold" data-imcad style="margin-top:8px">Preencher</button></details>`}
+  <form id="fim" class="stack" data-id="${id || ''}">
+   <div class="sec"><h3>Imóvel</h3></div>
+   <div class="grid2"><label>Nome<input name="nome" required value="${v(I.nome)}" placeholder="Apartamento Parque Dunas"></label><label>Construtora<input name="construtora" value="${v(I.construtora)}" placeholder="MRV"></label></div>
+   <label>Endereço / unidade<input name="endereco" value="${v(I.endereco)}"></label>
+   <div class="grid2"><label>Data da compra<input name="dataCompra" type="date" value="${v(I.dataCompra || TISO)}"></label><label>Preço do imóvel<input name="preco" type="number" step="0.01" min="0" required value="${v(I.preco)}"></label></div>
+   <div class="grid2"><label>Corretagem<input name="corretagem" type="number" step="0.01" min="0" value="${v(I.corretagem)}"></label><label>Valor de mercado (opcional)<input name="valorMercado" type="number" step="0.01" min="0" value="${v(I.valorMercado)}" placeholder="vazio = preço corrigido"></label></div>
+   <div class="grid2"><label>Andamento da obra (%)<input name="obraPct" type="number" step="1" min="0" max="100" value="${v(I.obraPct)}"></label><label>Habite-se (se já saiu)<input name="habite" type="date" value="${v(I.habite)}"></label></div>
+   <div class="grid2"><label>Entrega prevista das chaves<input name="chavesPrev" type="date" value="${v(I.chavesPrev)}"></label><label>Data limite de entrega<input name="chavesLim" type="date" value="${v(I.chavesLim)}"></label></div>
+   <div class="sec"><h3>Fluxo da construtora</h3></div>
+   <p class="note">Cole as parcelas do contrato: uma por linha, com data e valor (pode colar a tabela inteira, inclusive com duas colunas). Parcelas já pagas continuam ligadas aos pagamentos se a data não mudar.</p>
+   ${ta('fl_entrada', 'Entrada / sinal', '13/12/2026 75.642,50', imFmtPares(I, 'entrada'))}
+   ${ta('fl_mensal', 'Mensais', '08/02/2027 1.065,19', imFmtPares(I, 'mensal'))}
+   ${ta('fl_intermediaria', 'Intermediárias / anuais', '08/06/2027 250,00', imFmtPares(I, 'intermediaria'))}
+   ${ta('fl_chaves', 'Parcela das chaves e outras', '', imFmtPares(I, 'chaves'))}
+   <div class="sec"><h3>Correção das parcelas</h3></div>
+   <div class="grid2"><label>Mês-base do índice<input name="cbase" type="month" value="${v(c.base || String(I.dataCompra || TISO).slice(0, 7))}"></label><label>Juros após o habite-se (% a.m.)<input name="cjuros" type="number" step="0.01" min="0" value="${v(c.jurosPos ?? 1)}"></label></div>
+   <div class="grid2"><label>INCC projetado (% a.a.)<input name="cincc" type="number" step="0.01" value="${v(c.incc ?? 6)}"></label><label>IPCA projetado (% a.a.)<input name="cipca" type="number" step="0.01" value="${v(c.ipca ?? 4.5)}"></label></div>
+   <label class="check"><input type="checkbox" name="cfixa"${c.entradaFixa === false ? '' : ' checked'}> Entrada fixa (sem correção)</label>
+   <label class="check"><input type="checkbox" name="cvaloriza"${c.valorizar === false ? '' : ' checked'}> Corrigir o valor do imóvel pelo mesmo índice (quando não houver valor de mercado)</label>
+   ${ta('idx_incc', 'INCC realizado (mês e % do mês)', '11/2026 0,38', imIdx(I, 'incc'))}
+   ${ta('idx_ipca', 'IPCA realizado (mês e % do mês)', '01/2030 0,42', imIdx(I, 'ipca'))}
+   <div class="sec"><h3>Financiamento bancário</h3></div>
+   <div class="grid2"><label>Banco<input name="fbanco" value="${v(F.banco)}" placeholder="Caixa"></label><label>Valor financiado<input name="fvalor" type="number" step="0.01" min="0" value="${v(F.valor)}"></label></div>
+   <div class="grid2"><label>Prazo (meses)<input name="fprazo" type="number" step="1" min="1" value="${v(F.prazo)}"></label><label>Taxa de juros (% a.a.)<input name="ftaxa" type="number" step="0.0001" min="0" value="${v(F.taxa)}"></label></div>
+   <div class="grid2"><label>Tipo da taxa<select name="ftipo"><option value="nominal"${F.taxaTipo !== 'efetiva' ? ' selected' : ''}>Nominal (÷ 12)</option><option value="efetiva"${F.taxaTipo === 'efetiva' ? ' selected' : ''}>Efetiva</option></select></label><label>Sistema<select name="fsis"><option value="price"${F.sistema !== 'sac' ? ' selected' : ''}>Price (parcela fixa)</option><option value="sac"${F.sistema === 'sac' ? ' selected' : ''}>SAC (parcela decrescente)</option></select></label></div>
+   <div class="grid2"><label>Parcela inicial informada pelo banco<input name="fparc" type="number" step="0.01" min="0" value="${v(F.parcelaIni)}" placeholder="calibra seguros e tarifas"></label><label>Dia de vencimento<input name="fdia" type="number" step="1" min="1" max="28" value="${v(F.dia || 8)}"></label></div>
+   <div class="grid2"><label>Assinatura do financiamento<input name="fass" type="date" value="${v(F.assinatura)}"></label><label>1ª parcela de amortização<input name="fini" type="date" value="${v(F.inicio)}" placeholder="vazio = mês seguinte às chaves"></label></div>
+   <div class="sec"><h3>ITBI e cartório</h3></div>
+   <div class="grid2"><label>Alíquota ITBI (%)<input name="taliq" type="number" step="0.01" min="0" value="${v(t.aliq ?? 2)}"></label><label>Alíquota sobre o financiado (%)<input name="taliqf" type="number" step="0.01" min="0" value="${v(t.aliqFin ?? 0.5)}"></label></div>
+   <div class="grid2"><label>Limite da parte financiada (R$)<input name="tlim" type="number" step="0.01" min="0" value="${v(t.limFin ?? 50000)}"></label><label>Base de cálculo (vazio = preço)<input name="tbase" type="number" step="0.01" min="0" value="${v(t.base)}"></label></div>
+   <label>Cartório / registro (% do preço)<input name="tcart" type="number" step="0.01" min="0" value="${v(t.cart ?? 1)}"></label>
+   <button class="btn pri" type="submit">Salvar</button>
+  </form>
+  ${id ? `<div style="margin-top:22px"><button class="btn del" data-del-im="${id}">Excluir imóvel</button></div>` : ''}`);
+}
+function sheetImPag(imId, parc, sug, plId) {
+  const I = imById(imId); if (!I) return; const k = imInfo(I), l = plId ? S.pl.find(x => x.id === plId) : (imPagos(I)[parc] || [])[0];
+  const p = k.parcelas.find(x => x.id === parc), cst = k.custos.find(x => x.id === parc);
+  const nome = p ? `${IMTIPO[p.tipo]}${p.tipo === 'mensal' && p.n ? ' ' + p.n : ''} · vence ${dBR(p.venc)}` : cst ? cst.nome.replace(' (estimado)', '') : parc.startsWith('fin:') ? 'Financiamento · parcela ' + parc.slice(4) : parc.startsWith('jo:') ? 'Juros de obra · ' + mesLab(parc.slice(3)) : parc;
+  open(`<h2>${l ? 'Pagamento lançado' : 'Pagar'}</h2><p class="note">${esc(I.nome)} · ${esc(nome)}${p ? ` · original ${R$(p.valor)}, corrigido ${R$(p.proj)}` : ''}</p>
+  <form id="fimpag" class="stack" data-im="${imId}" data-parc="${esc(parc)}" data-id="${l ? l.id : ''}">
+   <div class="grid2"><label>Valor pago<input name="valor" type="number" step="0.01" min="0" required value="${l ? l.valor : r2(+sug || 0)}"></label><label>Data<input name="data" type="date" required value="${l ? l.data : TISO}"></label></div>
+   <label>Sai de<select name="conta">${ctOpts('p', l?.conta || CT_P()[0].id)}</select></label>
+   <label class="check"><input type="checkbox" name="semCaixa"${l?.semCaixa ? ' checked' : ''}> Já paguei antes de usar o app (não mexe no caixa)</label>
+   <label>Observação<input name="desc" value="${esc(l?.desc || '')}"></label>
+   <button class="btn pri" type="submit">${l ? 'Salvar' : 'Registrar pagamento'}</button>
+  </form>
+  ${p && !l && p.tipo === 'intermediaria' ? `<button class="btn" data-imquit="${imId}|${esc(parc)}" style="margin-top:10px">Quitada pela construtora (promoção, sem pagar)</button>` : ''}
+  ${l ? `<div style="margin-top:18px"><button class="btn del" data-del-pl="${l.id}">Excluir pagamento</button></div>` : ''}`);
 }
 /* ---------- consórcio ---------- */
 function consInfo(C) {
@@ -1658,7 +1870,7 @@ function hDesc(e) {
       : ma.includes('reajustes') ? ((d?.reajustes || []).length > (a?.reajustes || []).length ? `reajuste: crédito ${R$(a?.credito)} → ${R$(d?.credito)} · parcela ${R$(a?.parcela)} → ${R$(d?.parcela)}` : 'reajuste desfeito') : 'alterado: ' + ma.map(k => HLBL[k] || k).join(', ');
     return { cat: 'pessoal', cliente: '', cliId: null, ref: e.doc, valor: op === 'update' && d?.status === 'contemplado' && a?.status !== 'contemplado' ? +d.contemplacao?.credito || 0 : 0, sinal: 0, titulo: `${/^cons[oó]rcio/i.test(x.nome || '') ? x.nome : 'Consórcio ' + (x.nome || '')} ${t}` }; }
   if (c === 'pes_inv') return { cat: 'pessoal', cliente: '', cliId: null, ref: e.doc, valor: 0, sinal: 0,
-    titulo: `Investimento ${x.nome || ''}` + (op === 'add' ? ' criado' : op === 'delete' ? ' excluído' : ': ' + hMud(e).map(m => HLBL[m.k] || m.k).join(', ')) };
+    titulo: `${x.tipo === 'imovel' ? 'Imóvel' : 'Investimento'} ${x.nome || ''}` + (op === 'add' ? ' criado' : op === 'delete' ? ' excluído' : ': ' + hMud(e).map(m => HLBL[m.k] || m.k).join(', ')) };
   if (c === 'fechamentos') return { cat: 'capital', cliente: '', cliId: null, ref: e.doc, valor: +x.capitalTotal || 0, sinal: 0,
     titulo: (op === 'delete' ? 'Fechamento excluído: ' : 'Fechamento de ') + mesLab(x.mes || e.doc) + (op === 'delete' ? '' : ': capital ' + R$(x.capitalTotal)) };
   if (c === 'config') return { cat: e.doc === 'geral' ? 'ajuste' : 'pessoal', cliente: '', cliId: null, ref: e.doc, valor: 0, sinal: 0,
@@ -1781,7 +1993,7 @@ V.inicio = () => {
    <button class="hm-card" data-go="caixa"><span>Caixa da empresa</span><b>${R0(C.caixa)}</b><em>${CT_E().map(k => esc(k.nome) + ' ' + R0(sdE[k.id])).join(' · ')}</em></button>
    <button class="hm-card" data-go="emprestimos"><span>Carteira ativa</span><b>${R0(C.aReceber)}</b><em>a receber · principal ${R0(C.principal)}</em></button>
    <button class="hm-card" data-go="emprestimos" data-filt-go="parados"><span>Carteira parada</span><b>${R0(C.parado)}</b><em>congelados em recuperação</em></button>
-   <button class="hm-card" data-go="pessoal"><span>Patrimônio pessoal</span><b>${R0(P_.total)}</b><em>caixa ${R0(P_.caixa)} · investimentos ${R0(P_.inv)}</em></button>
+   <button class="hm-card" data-go="patrimonio"><span>Patrimônio pessoal</span><b>${R0(P_.total)}</b><em>caixa ${R0(P_.caixa)} · investimentos ${R0(P_.inv)}</em></button>
    <button class="hm-card hm-wide" data-go="pessoal"><span>Aportes de ${mesLab(mes)}</span><b>${R0(aport)}${metaTot ? ` <small>de ${R0(metaTot)}</small>` : ''}</b>${metaTot ? `<div class="bars"><div class="b"><i style="width:${Math.min(100, 100 * aport / metaTot).toFixed(1)}%"></i></div></div>` : '<em>sem meta definida</em>'}</button>
   </div>
   <div class="sec"><h3>Próximos vencimentos</h3><span><button class="lnk" data-go="hoje">ver todos</button></span></div>
@@ -1854,12 +2066,12 @@ V.boasvindas = () => `<div class="welcome"><img src="apple-touch-icon.png" alt="
   <p class="note">Para trazer sua carteira atual, escolha o arquivo <b>tavares-dados</b> que você salvou em Arquivos.</p></div>`;
 
 /* ---------- render e rotas ---------- */
-const ROUTES = ['inicio', 'hoje', 'emprestimos', 'clientes', 'caixa', 'capital', 'renegociar', 'pessoal', 'ajustes', 'historico'];
+const ROUTES = ['inicio', 'hoje', 'emprestimos', 'clientes', 'caixa', 'capital', 'renegociar', 'pessoal', 'ajustes', 'historico', 'patrimonio', 'imovel'];
 const route = () => { const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'inicio'; };
 function render() {
   S.vazio = S.pronto && LDB.size() === 0;
   recompute(); hero(); lembrete();
-  const r = S.vazio ? 'boasvindas' : route(); document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r)); $('#tabs').style.display = S.vazio ? 'none' : ''; $('#hlink').classList.toggle('on', r === 'historico'); $('#glink').classList.toggle('on', r === 'ajustes'); $('#hero').style.display = r === 'hoje' ? '' : 'none'; document.body.classList.toggle('pg-inicio', r === 'inicio');
+  const r = S.vazio ? 'boasvindas' : route(); document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === r || (a.dataset.r === 'pessoal' && (r === 'patrimonio' || r === 'imovel')))); $('#tabs').style.display = S.vazio ? 'none' : ''; $('#hlink').classList.toggle('on', r === 'historico'); $('#glink').classList.toggle('on', r === 'ajustes'); $('#hero').style.display = r === 'hoje' ? '' : 'none'; document.body.classList.toggle('pg-inicio', r === 'inicio');
   const af = document.activeElement?.id, pos = af && document.activeElement.selectionStart;
   $('#view').innerHTML = V[r]();
   if (af === 'q' || af === 'qc' || af === 'rnq' || af === 'hq') { const el = $('#' + af); el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
@@ -1881,7 +2093,7 @@ async function W(fn, ok) {
 /* ---------- histórico: toda gravação passa por aqui e deixa rastro ---------- */
 let CTX = null;
 const HKEY = { emprestimos: 'emp', clientes: 'cli', pagamentos: 'pag', caixa: 'cx', fechamentos: 'fec', pes_lanc: 'pl', pes_inv: 'inv' };
-const atual = (c, id) => c === 'config' ? (id === 'geral' ? S.cfg : S.pcfg) : (c === 'pes_inv' ? [...(S.inv || []), ...(S.cons || [])] : (S[HKEY[c]] || [])).find(x => x.id === id) || null;
+const atual = (c, id) => c === 'config' ? (id === 'geral' ? S.cfg : S.pcfg) : (c === 'pes_inv' ? [...(S.inv || []), ...(S.cons || []), ...(S.imov || [])] : (S[HKEY[c]] || [])).find(x => x.id === id) || null;
 const limpo = o => { if (!o) return null; const { id, holSet, ...r } = o; return JSON.parse(JSON.stringify(r)); };
 async function logH(op, c, id, antes, depois) {
   try {
@@ -1899,7 +2111,7 @@ const num = v => v === '' || v == null ? 0 : +v;
 
 document.addEventListener('click', async e => {
   if (e.target.closest('a.wa')) return;
-  const t = e.target.closest('[data-venc],[data-vencreset],[data-close],[data-soma],[data-somasel],[data-somavenc],[data-somamodo],#somaGo,[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
+  const t = e.target.closest('[data-imcad],[data-imovel],[data-new-im],[data-imedit],[data-impag],[data-imquit],[data-del-im],[data-venc],[data-vencreset],[data-close],[data-soma],[data-somasel],[data-somavenc],[data-somamodo],#somaGo,[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero]');
   if (e.target === $('#ov')) { close(); render.reopen = null; return; }
   if (!t) return; const d = t.dataset;
   if (d.close !== undefined) { close(); render.reopen = null; }
@@ -1945,7 +2157,7 @@ document.addEventListener('click', async e => {
   else if (d.paporte) { render.reopen = null; sheetPL('aporte', null, d.paporte); }
   else if (d.presgate) { render.reopen = null; sheetPL('resgate', null, d.presgate); }
   else if (d.rsgtudo) { const I = S.inv.find(x => x.id === d.rsgtudo), f = $('#fpl'); if (I && f) f.elements.valor.value = r2(invSaldo(I)).toFixed(2); }
-  else if (d.pl) { render.reopen = null; sheetPL(null, d.pl); }
+  else if (d.pl) { render.reopen = null; const l = S.pl.find(x => x.id === d.pl); if (l?.tipo === 'imovel') sheetImPag(l.imovel, l.parc, l.valor, l.id); else sheetPL(null, d.pl); }
   else if (d.delPl) { if (t.dataset.sure) { if (await W(() => col('pes_lanc').doc(d.delPl).delete(), 'Lançamento excluído')) close(); } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
   else if (d.newInv !== undefined) { render.reopen = null; sheetInv(null); }
   else if (d.newCons !== undefined) { render.reopen = null; sheetCons(null); }
@@ -1960,7 +2172,19 @@ document.addEventListener('click', async e => {
     else { t.dataset.sure = 1; t.textContent = 'Toque de novo para desfazer'; } }
   else if (d.delCons) { if (S.pl.some(l => l.cons === d.delCons)) return toast('Há parcelas lançadas para este consórcio. Exclua-as antes.'); if (t.dataset.sure) { if (await W(() => col('pes_inv').doc(d.delCons).delete(), 'Consórcio excluído')) close(); } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
   else if (d.inv) { render.reopen = null; sheetInv(d.inv); }
-  else if (d.delInv) { if (S.pl.some(l => l.inv === d.delInv)) return toast('Há aportes ligados a este investimento. Exclua-os antes.'); if (t.dataset.sure) { if (await W(() => col('pes_inv').doc(d.delInv).delete(), 'Investimento excluído')) close(); } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
+  else if (d.delInv) { const temMov = S.pl.some(l => l.inv === d.delInv), I = S.inv.find(x => x.id === d.delInv), sd = I ? invSaldo(I) : 0;
+    if (temMov && Math.abs(sd) > 0.005) return toast(`Ainda há ${R$(sd)} de saldo. Resgate tudo (ou ajuste o saldo) antes de excluir.`);
+    if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = temMov ? 'Toque de novo: encerra e mantém o histórico' : 'Toque de novo para excluir'; return; }
+    if (await W(() => temMov ? col('pes_inv').doc(d.delInv).update({ encerrado: true, encerradoEm: TISO }) : col('pes_inv').doc(d.delInv).delete(), temMov ? 'Investimento encerrado' : 'Investimento excluído')) close(); }
+  else if (d.imovel) { S.imSel = d.imovel; if (location.hash === '#imovel') render(); else location.hash = 'imovel'; scrollTo(0, 0); }
+  else if (d.newIm !== undefined) { render.reopen = null; sheetImEdit(null); }
+  else if (d.imcad !== undefined) { let o; try { o = JSON.parse($('#imCad').value.trim()); } catch (e) { return toast('Texto inválido: cole o cadastro inteiro, do { ao }.'); }
+    const f = $('#fim'); let nn = 0; for (const [k2, v2] of Object.entries(o)) { const el = f.elements[k2]; if (!el) continue; if (el.type === 'checkbox') el.checked = !!v2; else el.value = v2; nn++; }
+    $('#imCad').closest('details').open = false; toast(`${nn} campos preenchidos · revise e toque em Salvar`); f.elements.nome.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  else if (d.imedit) { render.reopen = null; sheetImEdit(d.imedit); }
+  else if (d.impag) { const [a, b, c] = d.impag.split('|'); render.reopen = null; sheetImPag(a, b, +c); }
+  else if (d.imquit) { const [a, b] = d.imquit.split('|'); if (await W(() => col('pes_lanc').add({ tipo: 'imovel', imovel: a, parc: b, valor: 0, data: TISO, semCaixa: true, desc: 'Quitada pela construtora', criado: new Date().toISOString() }), 'Parcela marcada como quitada')) close(); }
+  else if (d.delIm) { if (S.pl.some(l => l.tipo === 'imovel' && l.imovel === d.delIm)) return toast('Há pagamentos lançados neste imóvel. Exclua-os antes.'); if (t.dataset.sure) { if (await W(() => col('pes_inv').doc(d.delIm).delete(), 'Imóvel excluído')) { close(); location.hash = 'patrimonio'; } } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
   else if (d.pcfg !== undefined) { render.reopen = null; sheetPesCfg(); }
   else if (d.pmesgo) { S.pesMes = d.pmesgo; render(); scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (d.pmes) { const [y, m] = (S.pesMes || TISO.slice(0, 7)).split('-').map(Number); const n = new Date(Date.UTC(y, m - 1 + (+d.pmes), 1)); S.pesMes = ISO(n).slice(0, 7); render(); }
@@ -2130,12 +2354,28 @@ document.addEventListener('submit', async e => {
       if (prop > 0) { const ref = await col('pes_lanc').add({ tipo: 'saida', valor: prop, data: ct.data, conta: g('conta'), desc: 'Lance do consórcio · ' + C.nome, consLance: C.id, criado: new Date().toISOString() }); ct.lancePl = ref.id; }
       await col('pes_inv').doc(C.id).update({ status: 'contemplado', contemplacao: ct });
     }, `Contemplado · ${R$(cr)} entra no capital`)) sheetCons(C.id);
+  } else if (f.id === 'fim') {
+    const id = f.dataset.id, n = x => num(g(x)), ck = x => !!f.elements[x]?.checked, ant = id ? imById(id) : null;
+    const fluxo = []; for (const tp of ['entrada', 'mensal', 'intermediaria', 'chaves']) { const pr = imLerPares(g('fl_' + tp)).sort((a, b) => a.venc.localeCompare(b.venc)), cnt = {};
+      pr.forEach((x, ix) => { const key = tp + '-' + x.venc; cnt[key] = (cnt[key] || 0) + 1; fluxo.push({ id: key + (cnt[key] > 1 ? '-' + cnt[key] : ''), tipo: tp, venc: x.venc, valor: r2(x.valor), ...(tp === 'mensal' ? { n: ix + 1 } : {}) }); }); }
+    const idx = {}; for (const pre of ['incc', 'ipca']) for (const ln of g('idx_' + pre).split(/\n/)) { const m = ln.match(/(\d{1,2})\/(\d{4})\s+(-?[\d.,]+)/); if (m) idx[`${pre}:${m[2]}-${m[1].padStart(2, '0')}`] = +m[3].replace(',', '.'); }
+    const body = { tipo: 'imovel', nome: g('nome').trim(), construtora: g('construtora').trim(), endereco: g('endereco').trim(), dataCompra: g('dataCompra'), preco: n('preco'), corretagem: n('corretagem'), valorMercado: n('valorMercado'),
+      obraPct: n('obraPct'), habite: g('habite'), chavesPrev: g('chavesPrev'), chavesLim: g('chavesLim'), fluxo,
+      cor: { base: g('cbase'), jurosPos: n('cjuros'), incc: n('cincc'), ipca: n('cipca'), entradaFixa: ck('cfixa'), valorizar: ck('cvaloriza'), idx },
+      fin: { banco: g('fbanco').trim(), valor: n('fvalor'), prazo: n('fprazo'), taxa: n('ftaxa'), taxaTipo: g('ftipo'), sistema: g('fsis'), parcelaIni: n('fparc'), dia: n('fdia') || 8, assinatura: g('fass'), inicio: g('fini') },
+      tx: { aliq: n('taliq'), aliqFin: n('taliqf'), limFin: n('tlim'), base: n('tbase'), cart: n('tcart') } };
+    if (!body.nome) return toast('Informe o nome.');
+    if (ant) { const ids = new Set(fluxo.map(x => x.id)), orf = S.pl.filter(l => l.tipo === 'imovel' && l.imovel === id && (ant.fluxo || []).some(p => p.id === l.parc) && !ids.has(l.parc)); if (orf.length && !f.dataset.sure) { f.dataset.sure = 1; return toast(`${orf.length} pagamento(s) ficariam sem parcela (a data mudou ou a parcela saiu). Salve de novo para confirmar.`); } }
+    if (await W(() => id ? col('pes_inv').doc(id).update(body) : col('pes_inv').add({ ...body, criado: new Date().toISOString() }), `Imóvel salvo · ${fluxo.length} parcelas`)) close();
+  } else if (f.id === 'fimpag') {
+    const id = f.dataset.id, body = { tipo: 'imovel', imovel: f.dataset.im, parc: f.dataset.parc, valor: num(g('valor')), data: g('data'), conta: g('conta'), semCaixa: !!f.elements.semCaixa.checked, desc: g('desc').trim() };
+    if (!(body.valor >= 0) || !body.data) return toast('Informe valor e data.');
+    if (await W(() => id ? col('pes_lanc').doc(id).set({ ...body, criado: S.pl.find(x => x.id === id)?.criado || new Date().toISOString() }) : col('pes_lanc').add({ ...body, criado: new Date().toISOString() }), id ? 'Pagamento atualizado' : 'Pagamento registrado')) close();
   } else if (f.id === 'finv') {
     const id = f.dataset.id, body = { nome: g('nome').trim(), inst: g('inst').trim(), meta: num(g('meta')) };
     if (!body.nome) return toast('Informe o nome.');
     const novoSaldo = g('saldo');
-    if (!id) { body.saldoBase = num(novoSaldo); body.dataBase = TISO; }
-    else if (novoSaldo !== '') { body.saldoBase = num(novoSaldo); body.dataBase = TISO; }
+    if (!id || novoSaldo !== '') { body.saldoBase = num(novoSaldo); body.dataBase = TISO; body.baseTs = new Date().toISOString(); }
     if (await W(() => id ? col('pes_inv').doc(id).update(body) : col('pes_inv').add(body), 'Investimento salvo')) close();
   } else if (f.id === 'fpcfg') {
     const contas = lerContas(f); if (!contas.length) return toast('Cadastre pelo menos uma conta.');
@@ -2184,7 +2424,7 @@ const ban = t => { const b = $('#banner'); b.textContent = t; b.style.display = 
   const db = LDB.db; S.db = db;
   let agendado = 0; const rr = () => { if (agendado) return; agendado = requestAnimationFrame(() => { agendado = 0; render(); }); };
   const sub = (name, key) => db.collection(name).onSnapshot(snap => { const ds = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    if (key === 'inv') { S.inv = ds.filter(x => x.tipo !== 'consorcio'); S.cons = ds.filter(x => x.tipo === 'consorcio'); } else S[key] = ds; rr(); });
+    if (key === 'inv') { S.inv = ds.filter(x => x.tipo !== 'consorcio' && x.tipo !== 'imovel'); S.cons = ds.filter(x => x.tipo === 'consorcio'); S.imov = ds.filter(x => x.tipo === 'imovel'); } else S[key] = ds; rr(); });
   sub('clientes', 'cli'); sub('emprestimos', 'emp'); sub('pagamentos', 'pag'); sub('caixa', 'cx'); sub('fechamentos', 'fec'); sub('pes_lanc', 'pl'); sub('pes_inv', 'inv'); sub('historico', 'hist');
   db.doc('config/pessoal').onSnapshot(s => { S.pcfg = s.exists ? s.data() : null; rr(); });
   db.doc('config/geral').onSnapshot(s => { S.cfg = s.exists ? s.data() : null; rr(); });
