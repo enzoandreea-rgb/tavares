@@ -592,7 +592,7 @@ function fila() {
   for (const L of S.emp) {
     const r = R(L.id); if (!r.cobravel) continue;
     const it = { L, r, cli: cliById(L.cliente) };
-    if (r.atraso > 0) { it.valor = r.atraso + r.hojeValor; it.total = it.valor; out.atraso.push(it); if (r.hojeValor > 0) out.hoje.push({ ...it, valor: r.hojeValor, total: r.hojeValor, tambemAtraso: true }); }
+    if (r.atraso > 0) { it.valor = r.atraso; it.total = r.atraso; out.atraso.push(it); if (r.hojeValor > 0) out.hoje.push({ ...it, valor: r.hojeValor, total: r.hojeValor, tambemAtraso: true }); }
     else if (r.hojeValor > 0) { it.valor = r.hojeValor; it.total = r.hojeValor; out.hoje.push(it); }
     else if (r.prox && ISO(r.prox) <= lim) { it.valor = r.proxValor; it.total = r.proxValor; out.prox.push(it); }
   }
@@ -618,7 +618,7 @@ const wa = (cli, valor, venc) => {
 const atuTag = r => r.atuN ? `<span class="tag t-Atualizado">Atualizado ${r.atuN}× · ${r.atuDias + (r.dias || 0)} dias de atraso acumulados</span>` : '';
 function itemRow(it, kind) {
   const { L, r, cli } = it; const nm = esc(cli?.nome || 'Cliente removido');
-  const meta = (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}`
+  const meta = (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}${r.hojeValor > 0 ? ` · + ${R$(r.hojeValor)} vence hoje` : ''}`
     : kind === 'hoje' ? (it.tambemAtraso ? `Parcela de hoje · + ${R$(r.atraso)} em atraso` : r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}${r.proxValor < r.parcela - 0.005 ? ` · pago ${R$(r.parcela - r.proxValor)}` : ''}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
   return `<div class="row" data-emp="${L.id}"><div><div class="nm">${nm} ${cli?.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}</div><div class="meta">${meta}</div></div>
   <div class="val">${R$(it.total)}${kind === 'atraso' ? '<div class="meta">em atraso</div>' : ''}</div>
