@@ -592,7 +592,7 @@ function fila() {
   for (const L of S.emp) {
     const r = R(L.id); if (!r.cobravel) continue;
     const it = { L, r, cli: cliById(L.cliente) };
-    if (r.atraso > 0) { it.valor = r.atraso + r.hojeValor; it.total = it.valor; out.atraso.push(it); }
+    if (r.atraso > 0) { it.valor = r.atraso + r.hojeValor; it.total = it.valor; out.atraso.push(it); if (r.hojeValor > 0) out.hoje.push({ ...it, valor: r.hojeValor, total: r.hojeValor, tambemAtraso: true }); }
     else if (r.hojeValor > 0) { it.valor = r.hojeValor; it.total = r.hojeValor; out.hoje.push(it); }
     else if (r.prox && ISO(r.prox) <= lim) { it.valor = r.proxValor; it.total = r.proxValor; out.prox.push(it); }
   }
@@ -602,7 +602,7 @@ function fila() {
 
 /* ---------- hero ---------- */
 function hero() {
-  const f = fila(); const hoje = f.hoje.reduce((s, i) => s + i.valor, 0) + f.atraso.reduce((s, i) => s + i.r.hojeValor, 0);
+  const f = fila(); const hoje = f.hoje.reduce((s, i) => s + i.valor, 0);
   const atraso = f.atraso.reduce((s, i) => s + i.r.atraso, 0);
   const rec = PAGR().filter(p => p.data === TISO).reduce((s, p) => s + (+p.valor || 0) + (+p.amort || 0) + (+p.mora || 0), 0);
   $('#hlab').textContent = 'A receber hoje · ' + TODAY.toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
@@ -619,7 +619,7 @@ const atuTag = r => r.atuN ? `<span class="tag t-Atualizado">Atualizado ${r.atuN
 function itemRow(it, kind) {
   const { L, r, cli } = it; const nm = esc(cli?.nome || 'Cliente removido');
   const meta = (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}`
-    : kind === 'hoje' ? (r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}${r.proxValor < r.parcela - 0.005 ? ` · pago ${R$(r.parcela - r.proxValor)}` : ''}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
+    : kind === 'hoje' ? (it.tambemAtraso ? `Parcela de hoje · + ${R$(r.atraso)} em atraso` : r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}${r.proxValor < r.parcela - 0.005 ? ` · pago ${R$(r.parcela - r.proxValor)}` : ''}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
   return `<div class="row" data-emp="${L.id}"><div><div class="nm">${nm} ${cli?.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}</div><div class="meta">${meta}</div></div>
   <div class="val">${R$(it.total)}${kind === 'atraso' ? '<div class="meta">em atraso</div>' : ''}</div>
   <div class="act">${kind !== 'prox' ? `<button class="btn gold" data-pay="${L.id}">Receber</button>` : ''}${kind === 'atraso' ? `<button class="btn" data-atu="${L.id}">Atualizar débito</button>` : ''}${wa(cli, it.total, kind === 'atraso' ? r.prox : (r.prox || TODAY))}</div></div>`;
@@ -1754,7 +1754,7 @@ const ICO = {
 };
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 V.inicio = () => {
-  const f = fila(), hojeV = f.hoje.reduce((s, i) => s + i.valor, 0) + f.atraso.reduce((s, i) => s + i.r.hojeValor, 0);
+  const f = fila(), hojeV = f.hoje.reduce((s, i) => s + i.valor, 0), nCob = new Set([...f.hoje, ...f.atraso].map(i => i.L.id)).size;
   const atrasoV = f.atraso.reduce((s, i) => s + i.r.atraso, 0);
   const recHoje = PAGR().filter(p => p.data === TISO).reduce((s, p) => s + (+p.valor || 0) + (+p.amort || 0) + (+p.mora || 0), 0);
   const C = capitalAgora(outrosAtual()), fs = fechs().filter(x => x.mes < TISO.slice(0, 7)), ult = fs[fs.length - 1];
@@ -1771,7 +1771,7 @@ V.inicio = () => {
    <div class="hm-top"><img src="${MONO}" alt=""><div class="t"><h2>Tavares &amp; Co.</h2><small>Microcrédito Urbano</small></div>
     <div class="sync ${S.db ? 'on' : ''}" title="dados neste aparelho"><i></i></div><a href="#historico" class="gear" aria-label="Histórico">${$('#hlink').innerHTML}</a><a href="#ajustes" class="gear" aria-label="Ajustes">${$('#glink').innerHTML}</a></div>
    <p class="hm-sub"><b>${saud}</b> · ${dia}</p>
-   <button class="hm-today" data-go="hoje"><div class="big"><span>A receber hoje</span><b>${R$(hojeV)}</b><em>${f.hoje.length + f.atraso.length} cobrança${f.hoje.length + f.atraso.length === 1 ? '' : 's'} · abrir ›</em></div>
+   <button class="hm-today" data-go="hoje"><div class="big"><span>A receber hoje</span><b>${R$(hojeV)}</b><em>${nCob} cobrança${nCob === 1 ? '' : 's'} · abrir ›</em></div>
     <div class="side"><div class="mini"><span>Em atraso</span><b class="${atrasoV ? 'bad' : ''}">${R0(atrasoV)}</b><em>${f.atraso.length} contr.</em></div><div class="mini"><span>Recebido hoje</span><b>${R0(recHoje)}</b></div></div></button>
   </section>
   <div class="hm-acts">${acts.map(([k, l, a]) => `<button class="hm-act" ${a}><i>${ico(k)}</i><span>${l}</span></button>`).join('')}</div>
