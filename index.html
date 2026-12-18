@@ -1512,7 +1512,7 @@ function payContaSync() { const f = $('#fpag'); if (!f || !f.elements.conta) ret
   f.elements.forma.addEventListener('change', () => { if (f.elements.conta.value.startsWith('e:')) f.elements.conta.value = 'e:' + ctPadraoE(f.elements.forma.value); info(); });
   f.elements.conta.addEventListener('change', () => avisoData(f, '#payData', 'credita')); f.elements.data.addEventListener('change', () => avisoData(f, '#payData', 'credita')); avisoData(f, '#payData', 'credita');
   f.elements.conta.addEventListener('change', info); info(); }
-const podeRenovar = (L, r) => !r.rot && !r.quitado && r.cobravel && (L.freq === 'unico' || (+L.n || 1) === 1) && r.saldo > 0;
+const podeRenovar = (L, r) => !r.rot && !r.quitado && r.cobravel && (r.n - r.quitadas) === 1 && r.saldo > 0; // só a última parcela em aberto (vale para parcela única, parcelado e renegociação)
 function renCalc(L, r, X) { // renovação: o saldo aberto (principal + juros do período) menos o que foi pago vira o principal do contrato novo
   const Sd = r2(r.saldo), Pa = r2(r.principalAberto), J = r2(Sd - Pa), juros = r2(Math.min(X, J)), amort = r2(Math.max(0, X - J)), cap = r2(Math.max(0, J - X));
   return { Sd, Pa, J, juros, amort, cap, novo: r2(Sd - X) }; }
