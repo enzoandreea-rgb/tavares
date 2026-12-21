@@ -804,17 +804,17 @@ V.visao = () => {
    <div class="card"><span>Em atraso</span><b style="color:${D.atraso ? 'var(--bad)' : 'inherit'}">${R0(D.atraso)}</b><em>${D.nAtraso} contrato${D.nAtraso === 1 ? '' : 's'} · ${pct(inad)} da carteira</em></div>
    <div class="card"><span>Previsto nos próximos 30 dias</span><b>${R0(D.p30)}</b><em>parcelas a vencer, sem o atraso</em></div>
    <div class="card"><span>${cur.lab}: recebido</span><b>${R0(cur.rec)}</b><em>falta vencer ${R0(cur.prev)} no mês</em></div>
-   <div class="card"><span>Juros a receber (12 meses)</span><b>${R0(D.juros12)}</b><em>de ${R0(tot12)} previstos</em></div>
+   <div class="card"><span>A receber em 12 meses</span><b>${R0(tot12)}</b><em>parcelas dos contratos atuais</em></div>
    <div class="card"><span>Rentabilidade mensal</span><b>${pct(rent)}</b><em>juros médios 3 meses ÷ principal</em></div>
   </div>
   ${alertas.length ? `<div class="sec"><h3>Pontos de atenção</h3></div><div class="list">${alertas.map(a => `<div class="row"><div><div class="meta" style="font-size:13.5px;color:var(--ink)">${a}</div></div></div>`).join('')}</div>` : ''}
   <div class="sec"><h3>Recebido e a receber por mês</h3><span>6 meses atrás · 12 à frente</span></div>
   <div class="card" style="padding:10px 8px">${visaoChart(D.M)}</div>
   <div class="legend"><span><i style="background:var(--gold)"></i>Recebido</span><span><i style="background:var(--bar2)"></i>A receber (contratos atuais)</span></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Mês</th><th class="n">A receber</th><th class="n">dos quais juros</th><th class="n">Recebido</th></tr></thead>
-  <tbody>${fut.map(m => `<tr${m.k === 0 ? ' style="font-weight:700"' : ''}><td>${m.lab}</td><td class="n">${R0(m.prev)}</td><td class="n">${R0(m.prevJ)}</td><td class="n">${m.k === 0 ? R0(m.rec) : '—'}</td></tr>`).join('')}
-   <tr style="font-weight:700"><td>12 meses</td><td class="n">${R0(tot12)}</td><td class="n">${R0(D.juros12)}</td><td class="n"></td></tr></tbody></table></div>
-  <p class="note">"A receber" considera só os contratos de hoje: parcelas futuras ainda não pagas (rotativos projetam os juros do período). Atrasos ficam de fora e aparecem abaixo. Novos empréstimos e renovações aumentam os meses seguintes.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Mês</th><th class="n">A receber</th><th class="n">Recebido</th></tr></thead>
+  <tbody>${fut.map(m => `<tr${m.k === 0 ? ' style="font-weight:700"' : ''}><td>${m.lab}</td><td class="n">${R0(m.prev)}</td><td class="n">${m.k === 0 ? R0(m.rec) : '—'}</td></tr>`).join('')}
+   <tr style="font-weight:700"><td>12 meses</td><td class="n">${R0(tot12)}</td><td class="n"></td></tr></tbody></table></div>
+  <p class="note">"A receber" considera só os contratos de hoje: parcelas futuras ainda não pagas (no rotativo, a parcela de cada período). Atrasos ficam de fora e aparecem abaixo. Novos empréstimos e renovações aumentam os meses seguintes.</p>
   <div class="sec"><h3>Atraso por tempo</h3><span>${R0(D.atraso)} pendentes · <button class="lnk" data-go="hoje">cobrar</button></span></div>
   <div class="card">${D.atraso ? D.aging.map(a => `<div class="bars" style="margin:6px 0 10px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${a.l}</span><b>${R0(a.v)}</b></div><div class="b"><i style="width:${(100 * a.v / agMax).toFixed(1)}%;background:${a.a > 30 ? 'var(--bad)' : a.a > 15 ? 'var(--late)' : 'var(--warn)'}"></i></div></div>`).join('') : '<div class="empty">Nenhuma parcela em atraso.</div>'}</div>
   <div class="sec"><h3>Concentração por cliente</h3><span>5 maiores saldos</span></div>
