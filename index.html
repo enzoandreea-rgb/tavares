@@ -157,7 +157,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut)}label>input,
 .row .act a,.row .act button{font-size:13px;padding:8px 12px;min-height:38px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center}
 .wa{background:light-dark(#E6F4EA,#12301F);color:var(--ok);font-weight:600}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;vertical-align:middle}
-.t-Emdia{background:light-dark(#E3F2E8,#12301F);color:var(--ok)}.t-Vencehoje{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn)}
+.t-Recorrente{background:light-dark(#E6E9F5,#1B2440);color:var(--bar2)}.t-Emdia{background:light-dark(#E3F2E8,#12301F);color:var(--ok)}.t-Vencehoje{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn)}
 .t-Ematraso{background:light-dark(#FCE6DA,#3B1D10);color:var(--late)}.t-Inadimplente{background:light-dark(#F9DDE5,#3A0F1C);color:var(--bad)}
 .t-Parado{background:light-dark(#ECE8F7,#231D3D);color:var(--park)}.t-Quitado,.t-Perdido,.t-Encerrado{background:var(--sf2);color:var(--mut)}.t-Atualizado{background:light-dark(#F7E4EC,#3A1428);color:light-dark(#8A1F4E,#F2A7C6)}
 .t-Renegociado{background:light-dark(#E1EBF6,#14263D);color:light-dark(#1F4E79,#8DB8E8)}
@@ -512,6 +512,8 @@ function calc(L, pays, cfg, today) {
   else if (R.dias > 0) R.status = 'Em atraso';
   else if (R.hojeValor > 0) R.status = 'Vence hoje';
   else R.status = sit === 'renegociado' ? 'Renegociado' : 'Em dia';
+  /* cobrança recorrente: saldo em aberto sem vencimento; o cliente manda valores quando pode até quitar. Sem atraso e sem mora nova. */
+  if (sit === 'recorrente' && !quitado) { R.recorrente = true; R.saldo = rot ? r2(R.principalAberto + R.lanc) : R.saldo; R.atraso = 0; R.mora = 0; R.dias = 0; R.hojeValor = 0; R.parcelasAtraso = 0; R.itensAtraso = []; R.prox = null; R.proxValor = 0; R.status = 'Recorrente'; }
   if (sit === 'substituido') { R.status = 'Encerrado'; R.saldoAntes = R.saldo; R.saldo = 0; R.atraso = 0; R.mora = 0; R.dias = 0; R.hojeValor = 0; R.principalAberto = 0; R.prox = null; }
   R.cobravel = !['Parado', 'Perdido', 'Quitado', 'Encerrado'].includes(R.status);
   R.quitado = quitado;
@@ -521,7 +523,7 @@ function calc(L, pays, cfg, today) {
 
 /* parcelas que vencem num intervalo e ainda não foram pagas (previsto) */
 function previstoEntre(L, R, ini, fim) {
-  if (!R.cobravel) return 0;
+  if (!R.cobravel || R.recorrente) return 0;
   let s = 0; const credit = R.rot ? R.pago : R.pago + R.amort;
   const parcial = credit - R.cum(R.quitadas);
   R.sched.forEach((d, k) => { if (d >= ini && d <= fim && k >= R.quitadas) s += R.val(k) - (k === R.quitadas ? parcial : 0); });
@@ -607,15 +609,16 @@ function jurosDoPagamento(p) {
   return base + (+p.mora || 0);
 }
 function fila() {
-  const c = cfg(), out = { atraso: [], hoje: [], prox: [] }, lim = ISO(addD(TODAY, 7));
+  const c = cfg(), out = { atraso: [], hoje: [], prox: [], rec: [] }, lim = ISO(addD(TODAY, 7));
   for (const L of S.emp) {
     const r = R(L.id); if (!r.cobravel) continue;
     const it = { L, r, cli: cliById(L.cliente) };
+    if (r.recorrente) { it.valor = r.saldo; it.total = r.saldo; out.rec.push(it); continue; }
     if (r.atraso > 0) { it.valor = r.atraso; it.total = r.atraso; out.atraso.push(it); if (r.hojeValor > 0) out.hoje.push({ ...it, valor: r.hojeValor, total: r.hojeValor, tambemAtraso: true }); }
     else if (r.hojeValor > 0) { it.valor = r.hojeValor; it.total = r.hojeValor; out.hoje.push(it); }
     else if (r.prox && ISO(r.prox) <= lim) { it.valor = r.proxValor; it.total = r.proxValor; out.prox.push(it); }
   }
-  out.atraso.sort((a, b) => b.r.dias - a.r.dias || b.total - a.total); out.hoje.sort((a, b) => b.total - a.total); out.prox.sort((a, b) => a.r.prox - b.r.prox);
+  out.atraso.sort((a, b) => b.r.dias - a.r.dias || b.total - a.total); out.hoje.sort((a, b) => b.total - a.total); out.prox.sort((a, b) => a.r.prox - b.r.prox); out.rec.sort((a, b) => (a.r.ultimo || '').localeCompare(b.r.ultimo || '') || b.total - a.total);
   return out;
 }
 
@@ -637,20 +640,21 @@ const wa = (cli, valor, venc) => {
 const atuTag = r => r.atuN ? `<span class="tag t-Atualizado">Atualizado ${r.atuN}× · ${r.atuDias + (r.dias || 0)} dias de atraso acumulados</span>` : '';
 function itemRow(it, kind) {
   const { L, r, cli } = it; const nm = esc(cli?.nome || 'Cliente removido');
-  const meta = (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}${r.hojeValor > 0 ? ` · + ${R$(r.hojeValor)} vence hoje` : ''}`
+  const meta = kind === 'rec' ? `Cobrança recorrente · sem vencimento · ${r.ultimo ? 'último pagamento ' + dBR(r.ultimo) + ' (' + diff(TODAY, P(r.ultimo)) + ' dias)' : 'nenhum pagamento ainda'}` : (kind === 'atraso' ? `${r.dias} dia${r.dias > 1 ? 's' : ''} de atraso${r.parcelasAtraso ? ` · ${r.parcelasAtraso} parcela${r.parcelasAtraso > 1 ? 's' : ''}` : ''} · ${r.lanc > 0 ? 'inclui ' + R$(r.lanc) + ' de mora lançada' : 'sem mora aplicada'}${r.hojeValor > 0 ? ` · + ${R$(r.hojeValor)} vence hoje` : ''}`
     : kind === 'hoje' ? (it.tambemAtraso ? `Parcela de hoje · + ${R$(r.atraso)} em atraso` : r.ultAtu && r.ultAtu.data === TISO ? `Débito atualizado hoje · inclui ${R$(r.lanc)} de mora lançada` : `Parcela ${L.modalidade === 'rotativo' ? 'de juros' : (r.quitadas + 1) + '/' + r.n} · vence hoje`) : `Vence ${dBR(r.prox)} · parcela ${R$(r.parcela)}${r.proxValor < r.parcela - 0.005 ? ` · pago ${R$(r.parcela - r.proxValor)}` : ''}`) + (r.atuN ? `<div style="margin-top:4px">${atuTag(r)}</div>` : '');
   return `<div class="row" data-emp="${L.id}"><div><div class="nm">${nm} ${cli?.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}</div><div class="meta">${meta}</div></div>
-  <div class="val">${R$(it.total)}${kind === 'atraso' ? '<div class="meta">em atraso</div>' : ''}</div>
-  <div class="act">${kind !== 'prox' ? `<button class="btn gold" data-pay="${L.id}">Receber</button>` : ''}${kind === 'atraso' ? `<button class="btn" data-atu="${L.id}">Atualizar débito</button>` : ''}${wa(cli, it.total, kind === 'atraso' ? r.prox : (r.prox || TODAY))}</div></div>`;
+  <div class="val">${R$(it.total)}${kind === 'atraso' ? '<div class="meta">em atraso</div>' : kind === 'rec' ? '<div class="meta">saldo</div>' : ''}</div>
+  <div class="act">${kind !== 'prox' ? `<button class="btn gold" data-pay="${L.id}">Receber</button>` : ''}${kind === 'atraso' ? `<button class="btn" data-atu="${L.id}">Atualizar débito</button>` : ''}${kind === 'rec' ? '' : wa(cli, it.total, kind === 'atraso' ? r.prox : (r.prox || TODAY))}</div></div>`;
 }
 const V = {};
 V.hoje = () => {
-  const f = fila(), t = S.hojeTab, n = { atraso: f.atraso.length, hoje: f.hoje.length, prox: f.prox.length };
-  const lab = { atraso: 'Em atraso', hoje: 'Vencem hoje', prox: 'Próximos 7 dias' };
+  const f = fila(), t = f[S.hojeTab] ? S.hojeTab : 'atraso', n = { atraso: f.atraso.length, hoje: f.hoje.length, prox: f.prox.length, rec: f.rec.length };
+  const lab = { atraso: 'Em atraso', hoje: 'Vencem hoje', prox: 'Próximos 7 dias', rec: 'Recorrente' };
   const items = f[t];
   return `<div class="bar"><h2>Cobrança do dia</h2><button class="btn pri" data-new-emp>+ Novo empréstimo</button></div>
   <div class="chips" style="margin-bottom:12px">${Object.keys(lab).map(k => `<button class="chip ${k === t ? 'on' : ''}" data-htab="${k}">${lab[k]} (${n[k]})</button>`).join('')}</div>
-  <div class="list">${items.length ? items.map(i => itemRow(i, t)).join('') : `<div class="empty">${t === 'atraso' ? 'Nenhum atraso. Carteira em dia.' : t === 'hoje' ? 'Nada vence hoje.' : 'Nenhum vencimento nos próximos 7 dias.'}</div>`}</div>
+  <div class="list">${items.length ? items.map(i => itemRow(i, t)).join('') : `<div class="empty">${t === 'atraso' ? 'Nenhum atraso. Carteira em dia.' : t === 'hoje' ? 'Nada vence hoje.' : t === 'rec' ? 'Nenhum contrato em cobrança recorrente.' : 'Nenhum vencimento nos próximos 7 dias.'}</div>`}</div>
+  ${t === 'rec' ? `<p class="note">Saldo em aberto sem data de vencimento: o cliente paga quando puder até quitar. Não gera atraso nem mora. Total: <b>${R$(f.rec.reduce((a, i) => a + i.total, 0))}</b>. Ordem: quem está há mais tempo sem pagar aparece primeiro.</p>` : ''}
   ${t === 'atraso' && items.length ? `<p class="note"><b>Atualizar débito</b> soma a mora (% ao dia ou R$ por dia) ao valor em atraso e muda o vencimento para hoje: o cliente sai do atraso e, se não pagar, volta amanhã com a mora correndo sobre o valor atualizado. A mora não é aplicada automaticamente. Ao receber, informe os dias de atraso combinados e toque em Calcular mora (${pct(cfg().mora)} ao dia${cfg().teto > 0 ? `, limitada a ${cfg().teto}× o valor` : ''}). Atraso avisado e sem acréscimo: deixe em zero.</p>` : ''}`;
 };
 const FILT = { encerrados: r => r.status === 'Encerrado', ativos: r => r.cobravel, atraso: r => r.status === 'Em atraso' || r.status === 'Inadimplente', parados: r => r.status === 'Parado' || r.status === 'Perdido', quitados: r => r.status === 'Quitado', todos: () => true };
@@ -744,7 +748,7 @@ function visaoDados() {
     M.push({ k, ini, fim, a: ISO(ini), b: ISO(fim), lab: ini.toLocaleDateString('pt-BR', { timeZone: 'UTC', month: 'short' }).replace('.', '') + '/' + String(ini.getUTCFullYear()).slice(2), rec: 0, recJ: 0, prev: 0, prevJ: 0 }); }
   for (const p of PAGR()) { const mm = M.find(x => p.data >= x.a && p.data <= x.b); if (mm) { mm.rec += (+p.valor || 0) + (+p.amort || 0) + (+p.mora || 0); mm.recJ += jurosDoPagamento(p); } }
   const fimH = M[M.length - 1].fim;
-  let carteira = 0, principal = 0, atraso = 0, nAtraso = 0, parado = 0, perdido = 0, nAtivos = 0, juros12 = 0;
+  let recor = 0, nRecor = 0, carteira = 0, principal = 0, atraso = 0, nAtraso = 0, parado = 0, perdido = 0, nAtivos = 0, juros12 = 0;
   const aging = [[1, 7, '1–7 dias'], [8, 15, '8–15 dias'], [16, 30, '16–30 dias'], [31, 60, '31–60 dias'], [61, 1e9, 'mais de 60 dias']].map(([a, b, l]) => ({ a, b, l, v: 0 }));
   const porCli = new Map(), fim60 = [], limF = addD(TODAY, 60);
   for (const L of S.emp) {
@@ -755,6 +759,7 @@ function visaoDados() {
     nAtivos++; carteira += r.saldo; principal += r.principalAberto;
     if (r.atraso > 0.005) { atraso += r.atraso; nAtraso++; for (const it of r.itensAtraso || []) { const b = aging.find(g => it.d >= g.a && it.d <= g.b) || aging[0]; b.v += it.owed; } }
     porCli.set(L.cliente, (porCli.get(L.cliente) || 0) + r.saldo);
+    if (r.recorrente) { recor += r.saldo; nRecor++; continue; }
     /* fluxo futuro: parcelas a partir de hoje (o que já venceu está em "atraso") */
     const jf = r.rot ? 1 : (r.total > 0 ? Math.max(0, r.jurosTotal) / r.total : 0);
     let sched = r.sched;
@@ -772,7 +777,7 @@ function visaoDados() {
   const ult3 = M.filter(x => x.k < 0 && x.k >= -3), jurosMed3 = ult3.reduce((s, x) => s + x.recJ, 0) / 3;
   let p30 = 0; const l30 = addD(TODAY, 30);
   for (const L of S.emp) { const r = R(L.id); if (r.cobravel) p30 += previstoEntre(L, r, TODAY, l30); }
-  return { M, carteira, principal, atraso, nAtraso, parado, perdido, nAtivos, aging, top, fim60, juros12, jurosMed3, p30 };
+  return { recor, nRecor, M, carteira, principal, atraso, nAtraso, parado, perdido, nAtivos, aging, top, fim60, juros12, jurosMed3, p30 };
 }
 function visaoChart(M) {
   const W = 360, Hh = 190, pl = 30, pb = 22, pt = 8, max = Math.max(1, ...M.map(m => m.rec + m.prev));
@@ -821,8 +826,8 @@ V.visao = () => {
   <div class="list">${topT.length ? topT.map(t => `<div class="row" data-cli="${esc(t.id)}"><div><div class="nm">${esc(t.cli?.nome || 'Cliente removido')}</div><div class="meta">${pct(D.carteira ? t.v / D.carteira : 0)} da carteira ativa</div></div><div class="val">${R0(t.v)}</div></div>`).join('') : '<div class="empty">Sem contratos ativos.</div>'}</div>
   <div class="sec"><h3>Terminam nos próximos 60 dias</h3><span>renovação</span></div>
   <div class="list">${D.fim60.length ? D.fim60.map(i => `<div class="row" data-emp="${i.L.id}"><div><div class="nm">${esc(i.cli?.nome || 'Cliente removido')}</div><div class="meta">última parcela ${dBR(i.fim)} · ${i.r.quitadas}/${i.r.n} pagas</div></div><div class="val">${R0(i.r.saldo)}<div class="meta">saldo</div></div></div>`).join('') : '<div class="empty">Nenhum contrato termina nos próximos 60 dias.</div>'}</div>
-  <div class="sec"><h3>Fora da cobrança</h3></div>
-  <div class="cards"><div class="card"><span>Carteira parada</span><b>${R0(D.parado)}</b><em>em recuperação</em></div><div class="card"><span>Perdido</span><b>${R0(D.perdido)}</b><em>baixado como perda</em></div></div>`;
+  <div class="sec"><h3>Fora do calendário</h3></div>
+  <div class="cards"><div class="card"><span>Cobrança recorrente</span><b>${R0(D.recor)}</b><em>${D.nRecor} contrato${D.nRecor === 1 ? '' : 's'} · sem data, fora do gráfico</em></div><div class="card"><span>Carteira parada</span><b>${R0(D.parado)}</b><em>em recuperação</em></div><div class="card"><span>Perdido</span><b>${R0(D.perdido)}</b><em>baixado como perda</em></div></div>`;
 };
 
 function statsMes(a, b) {
@@ -1659,7 +1664,7 @@ function sheetEmp(id) {
    <div><span>${r.rot ? 'Juros/período' : r.plano ? 'Próx. parcela' : 'Parcela'}</span>${R$(r.parcela)}</div><div><span>${r.rot ? 'Principal' : 'Total'}</span>${R$(r.rot ? r.principalAberto : r.total)}</div><div><span>${r.plano ? 'Juros do acordo' : 'Taxa'}</span>${pct(L.taxa)} a.m.</div>
    <div><span>Pago</span>${R$(r.pago + r.amort)}</div><div><span>Em atraso</span>${R$(r.atraso)}</div><div><span>Dias de atraso</span>${r.dias}</div></div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">${r.quitado || r.status === 'Encerrado' ? '' : `<button class="btn gold" data-pay="${id}">Registrar pagamento</button>`}${r.atraso > 0 && r.cobravel ? `<button class="btn" data-atu="${id}">Atualizar débito</button>` : ''}${wa(cli, r.atraso + r.hojeValor || r.parcela, r.prox || TODAY)}${podeRenovar(L, r) ? `<button class="btn" data-renovar="${id}">Renovar</button>` : ''}${r.cobravel && L.situacao !== 'substituido' ? `<button class="btn" data-rnemp="${id}">Renegociar</button>` : ''}<button class="btn" data-edit-emp="${id}">Editar</button><button class="btn" data-hdoc="${id}">Histórico</button></div>
-  ${L.situacao === 'substituido' ? '' : `<label>Situação<select data-sit="${id}">${[['ativo', 'Ativo'], ['renegociado', 'Renegociado'], ['parado', 'Parado (recuperação)'], ['perdido', 'Perdido (baixa)']].map(([v, l]) => `<option value="${v}"${(L.situacao || 'ativo') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
+  ${L.situacao === 'substituido' ? '' : `<label>Situação<select data-sit="${id}">${[['ativo', 'Ativo'], ['recorrente', 'Ativo (cobrança recorrente)'], ['renegociado', 'Renegociado'], ['parado', 'Parado (recuperação)'], ['perdido', 'Perdido (baixa)']].map(([v, l]) => `<option value="${v}"${(L.situacao || 'ativo') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
   ${L.obs ? `<p class="note">${esc(L.obs)}</p>` : ''}
   ${quebraInfo(L, r)}
   ${renegInfo(L, r)}
@@ -1825,7 +1830,7 @@ function sheetAtu(id) {
 }
 function sheetPay(id) {
   const L = S.emp.find(e => e.id === id), r = R(id), cli = cliById(L.cliente);
-  const due = r2(r.atraso + r.hojeValor - r.lanc) || (r.lanc > 0 ? 0 : (r.proxValor || r.parcela));
+  const due = r.recorrente ? '' : r2(r.atraso + r.hojeValor - r.lanc) || (r.lanc > 0 ? 0 : (r.proxValor || r.parcela));
   open(`<h2>Registrar pagamento</h2><p class="note">${esc(cli?.nome || '')} · ${r.rot ? 'juros ' + R$(r.parcela) + '/período' : 'parcela ' + R$(r.parcela)} · saldo ${R$(r.saldo)}</p>
   ${r.lanc > 0 ? `<p class="note"><b>${R$(r.lanc)}</b> de mora lançada na atualização de ${dBR(r.ultAtu?.data)} já vem no campo de mora.</p>` : ''}
   <form id="fpag" class="stack" data-eid="${id}" data-lanc="${r.lanc || 0}">
@@ -2034,7 +2039,7 @@ function sheetFatura(cartao, mes) {
 
 /* ---------- histórico: descrição e tela ---------- */
 const HCAT = { tudo: 'Tudo', receb: 'Recebimentos', emp: 'Empréstimos', reneg: 'Renegociações', caixa: 'Caixa', cli: 'Clientes', pessoal: 'Pessoal', capital: 'Capital', ajuste: 'Ajustes' };
-const HSIT = { ativo: 'Ativo', renegociado: 'Renegociado', parado: 'Parado', perdido: 'Perdido', substituido: 'Encerrado (renegociado)' };
+const HSIT = { ativo: 'Ativo', recorrente: 'Cobrança recorrente', renegociado: 'Renegociado', parado: 'Parado', perdido: 'Perdido', substituido: 'Encerrado (renegociado)' };
 const HTIPC = { aporte: 'Aporte do sócio', retirada: 'Retirada do sócio', despesa: 'Despesa', transf: 'Transferência entre contas', 'ajuste+': 'Ajuste (+)', 'ajuste-': 'Ajuste (−)' };
 const HLBL = { vencs: 'Vencimentos alterados', credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
   nome: 'Nome', tel: 'Telefone', cpf: 'CPF', end: 'Endereço', indic: 'Indicação', vip: 'VIP', sit: 'Situação', mora: 'Mora', amort: 'Amortização', juros: 'Juros', forma: 'Forma', emp: 'Contrato', tipo: 'Tipo', desc: 'Descrição',
