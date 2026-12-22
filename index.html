@@ -183,6 +183,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .banner{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:12px;display:none}
 .search{flex:1 1 220px;max-width:340px}
 .sched tr.vedit{cursor:pointer}.sched tr.vedit:active td{background:rgba(255,255,255,.04)}.sched .valt{color:var(--gold,#c9a96a);font-size:.85em}.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
+.restr{background:light-dark(#FCE6DA,#3B1D10);border:1px solid var(--late);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45;color:var(--ink)}.restr b{display:block;color:var(--late);font-size:14px;margin-bottom:2px}
 .check{display:flex;gap:8px;align-items:center;font-weight:600;color:var(--ink)}.check input{width:22px;min-height:22px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}table.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;padding:12px 2px;border-bottom:1px solid var(--line)}table.stack td{display:block;border:0;padding:0;text-align:start;font-size:14px;font-variant-numeric:tabular-nums}table.stack td::before{content:attr(data-l);display:block;font-size:11px;font-weight:500;color:var(--mut);margin-bottom:1px}table.stack td:first-child{grid-column:1/-1;font-family:'Playfair Display',serif;font-size:17px;font-weight:600}table.stack td:first-child::before{display:none}table.stack td:empty{display:none}}
 </style>
@@ -677,7 +678,7 @@ V.clientes = () => {
   const list = S.cli.filter(c => !q || c.nome.toLowerCase().includes(q) || String(c.tel || '').includes(q)).map(c => ({ c, s: score(c.id) })).sort((a, b) => b.s.saldo - a.s.saldo || a.c.nome.localeCompare(b.c.nome));
   return `<div class="bar"><h2>Clientes</h2><input class="search" id="qc" placeholder="Buscar nome ou telefone" value="${esc(S.qc)}"><button class="btn pri" data-new-cli>+ Novo cliente</button></div>
   <p class="note">Classificação: <b class="sA">A</b> sem atraso · <b class="sB">B</b> até 15 dias · <b class="sC">C</b> 16–${cfg().limInad} dias · <b class="sD">D</b> inadimplente ou parado.</p>
-  <div class="list">${list.length ? list.map(({ c, s }) => `<div class="row" data-cli="${c.id}"><div><div class="nm"><b class="s${s.s}">${s.s}</b> · ${esc(c.nome)} ${c.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}${c.sit === 'bloqueado' ? ' <span class="tag t-Inadimplente">Bloqueado</span>' : ''}</div>
+  <div class="list">${list.length ? list.map(({ c, s }) => `<div class="row" data-cli="${c.id}"><div><div class="nm"><b class="s${s.s}">${s.s}</b> · ${esc(c.nome)} ${c.vip ? '<span class="tag t-Vencehoje">VIP</span>' : ''}${c.sit === 'bloqueado' ? ' <span class="tag t-Inadimplente">Bloqueado</span>' : ''}${restrTag(c)}</div>
   <div class="meta">${s.n} empréstimo${s.n === 1 ? '' : 's'}${c.indic ? ' · indicado por ' + esc(c.indic) : ''}${c.tel ? ' · ' + esc(c.tel) : ''}</div></div>
   <div class="val">${R$(s.saldo)}${s.atraso > 0 ? `<div class="meta" style="color:var(--late)">${R$(s.atraso)} em atraso</div>` : '<div class="meta">saldo</div>'}</div></div>`).join('') : '<div class="empty">Nenhum cliente cadastrado.</div>'}</div>`;
 };
@@ -1698,7 +1699,16 @@ async function salvarVencs(L, v, msg) {
   for (let i = 1; i < arr.length; i++) if (arr[i] < arr[i - 1]) { toast(`A parcela ${i + 1} (${dBR(arr[i])}) ficaria antes da ${i} (${dBR(arr[i - 1])}). Marque "mover as seguintes" ou ajuste a outra primeiro.`); return false; }
   return W(() => col('emprestimos').doc(L.id).update({ vencs: Object.keys(v).length ? v : null }), msg);
 }
-function cliOptions(sel) { return [...S.cli].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}${c.vip ? ' (VIP)' : ''}</option>`).join(''); }
+/* crédito restrito: carimbo manual do cliente com histórico de pagamento difícil; avisa ao conceder novo empréstimo */
+const restrTag = c => c?.restrito ? ' <span class="tag t-Ematraso">Crédito restrito</span>' : '';
+function avisoRestr(f) { // só em empréstimo novo: na edição o contrato já foi concedido
+  const el = $('#empRestr'); if (!el) return; const c = f.dataset.id ? null : cliById(f.elements.cliente.value), b = f.querySelector('button[type=submit]');
+  delete f.dataset.ciente; if (!f.dataset.id) b.textContent = 'Registrar empréstimo';
+  if (!c?.restrito) { el.innerHTML = ''; return; }
+  const sd = score(c.id).saldo;
+  el.innerHTML = `<div class="restr" role="alert"><b>Crédito restrito</b>Cliente com histórico de pagamento irregular. ${sd > 0.005 ? `Ainda tem ${R$(sd)} em aberto.` : 'Sem débitos em aberto no momento.'} Reavalie valor, prazo e garantia antes de conceder novo crédito.</div>`;
+}
+function cliOptions(sel) { return [...S.cli].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)}${c.vip ? ' (VIP)' : ''}${c.restrito ? ' (crédito restrito)' : ''}</option>`).join(''); }
 function nextVenc(freq, data) {
   const d = P(data || TISO);
   if (freq === 'diaria') { let x = addD(d, 1); while (!isWork(x, cfg().holSet)) x = addD(x, 1); return ISO(x); }
@@ -1713,6 +1723,7 @@ function sheetEmpForm(id) {
   open(`<h2>${L ? 'Editar empréstimo' : 'Novo empréstimo'}</h2><p class="note">${pl ? 'Contrato com datas e valores livres (acordo de renegociação). As parcelas vêm do acordo: aqui dá para mudar cliente, valor de referência, data e observação. Para mudar a data de uma parcela, toque nela no cronograma.' : 'A parcela é calculada com juros fixos sobre o valor, proporcionais ao prazo. Se combinou outro valor, informe em "Parcela combinada".'}</p>
   <form id="femp" class="stack" data-id="${id || ''}" data-forca="${L?.contaForca ? 1 : ''}" data-plano="${pl ? 1 : ''}">
    <label>Cliente<select name="cliente" required><option value="">Selecione…</option>${cliOptions(L?.cliente)}<option value="__novo">+ Cadastrar novo cliente…</option></select></label>
+   <div id="empRestr"></div>
    <label id="novoCliWrap" style="display:none">Nome do novo cliente<input name="novoCli" placeholder="Nome completo"></label>
    <div class="grid2"><label>Valor emprestado<input name="valor" type="number" step="0.01" min="0" required value="${L?.valor ?? ''}"></label>
    <label>Data do empréstimo<input name="data" type="date" required value="${data}"></label></div>
@@ -1922,6 +1933,8 @@ function sheetCli(id) {
    <div class="grid2">${F('renda', 'Renda mensal', 'number')}${F('garantia', 'Garantia')}</div>
    <div class="grid2"><label class="check"><input type="checkbox" name="vip"${c.vip ? ' checked' : ''}> Cliente VIP (taxa ${pct(cfg().taxaVip)})</label>
    <label>Situação<select name="sit"><option value="ativo">Ativo</option><option value="bloqueado"${c.sit === 'bloqueado' ? ' selected' : ''}>Bloqueado</option></select></label></div>
+   <label class="check"><input type="checkbox" name="restrito"${c.restrito ? ' checked' : ''}> Crédito restrito (histórico de pagamento irregular)</label>
+   <p class="note" style="margin-top:-4px">Marcado, o app avisa sempre que você for conceder um novo empréstimo a este cliente.</p>
    <label>Observações<textarea name="obs" rows="2">${esc(c.obs || '')}</textarea></label>
    <button class="btn pri" type="submit">${id ? 'Salvar' : 'Cadastrar'}</button>
   </form>
@@ -2042,7 +2055,7 @@ const HCAT = { tudo: 'Tudo', receb: 'Recebimentos', emp: 'Empréstimos', reneg: 
 const HSIT = { ativo: 'Ativo', recorrente: 'Cobrança recorrente', renegociado: 'Renegociado', parado: 'Parado', perdido: 'Perdido', substituido: 'Encerrado (renegociado)' };
 const HTIPC = { aporte: 'Aporte do sócio', retirada: 'Retirada do sócio', despesa: 'Despesa', transf: 'Transferência entre contas', 'ajuste+': 'Ajuste (+)', 'ajuste-': 'Ajuste (−)' };
 const HLBL = { vencs: 'Vencimentos alterados', credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
-  nome: 'Nome', tel: 'Telefone', cpf: 'CPF', end: 'Endereço', indic: 'Indicação', vip: 'VIP', sit: 'Situação', mora: 'Mora', amort: 'Amortização', juros: 'Juros', forma: 'Forma', emp: 'Contrato', tipo: 'Tipo', desc: 'Descrição',
+  nome: 'Nome', tel: 'Telefone', cpf: 'CPF', end: 'Endereço', indic: 'Indicação', vip: 'VIP', restrito: 'Crédito restrito', sit: 'Situação', mora: 'Mora', amort: 'Amortização', juros: 'Juros', forma: 'Forma', emp: 'Contrato', tipo: 'Tipo', desc: 'Descrição',
   cartao: 'Cartão', pago: 'Pago', mesRef: 'Mês de referência', inv: 'Investimento', inst: 'Instituição', meta: 'Meta mensal', saldoBase: 'Saldo base', dataBase: 'Data base', capitalTotal: 'Capital total',
   saldoInicial: 'Saldo inicial', dataSaldo: 'Data do saldo', salario: 'Salário', taxaVip: 'Taxa VIP', teto: 'Teto da mora', tolerancia: 'Tolerância', limInad: 'Dias até inadimplente', mes: 'Mês', outros: 'Outros ativos', conta: 'Conta', contaDest: 'Para a conta', contaPes: 'Conta pessoal', contas: 'Contas', destino: 'Destino', origem: 'Origem do dinheiro', contaForca: 'Mexer no saldo mesmo com data anterior', mesRef1: 'Primeira fatura', cartoes: 'Cartões' };
 const HIGN = new Set(['criado', 'atualizado', 'importado', 'sitAnterior', 'renegPara', 'renegData', 'saldoTransferido', 'reneg', 'feriados', 'origem', 'detalhe']);
@@ -2489,7 +2502,7 @@ document.addEventListener('click', async e => {
   else if (d.restoreOk !== undefined) restaurar();
   else if (d.zero !== undefined) { if (await W(() => dref('config', 'geral').set(Object.fromEntries(Object.entries(DEF).filter(([k]) => k !== 'holSet'))), 'Pronto. Comece cadastrando clientes e empréstimos.')) location.hash = 'inicio'; }
 });
-function onCliChange() { const f = $('#femp'); if (!f) return; const v = f.elements.cliente.value; $('#novoCliWrap').style.display = v === '__novo' ? 'block' : 'none';
+function onCliChange() { const f = $('#femp'); if (!f) return; const v = f.elements.cliente.value; $('#novoCliWrap').style.display = v === '__novo' ? 'block' : 'none'; avisoRestr(f);
   if (v && v !== '__novo' && !f.dataset.id) { const c = cliById(v); f.elements.taxa.value = +(((c?.vip ? cfg().taxaVip : cfg().taxa)) * 100).toFixed(2); simUpdate(); } }
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
@@ -2520,6 +2533,7 @@ document.addEventListener('submit', async e => {
       primeiroVenc: g('primeiroVenc'), taxa: num(g('taxa')) / 100, parcela: num(g('parcela')), obs: g('obs').trim() };
     if (f.elements.conta) { const o = ctLer(g('conta')); if (o.lado === 'p') Object.assign(body, { origem: 'pessoal', contaPes: o.id, conta: null }); else Object.assign(body, { conta: o.id, origem: null, contaPes: null }); body.contaForca = !!f.elements.forca?.checked; }
     if (!(body.valor > 0)) return toast('Informe o valor.');
+    if (!f.dataset.id && cliById(cid)?.restrito && !f.dataset.ciente) { f.dataset.ciente = 1; f.querySelector('button[type=submit]').textContent = 'Crédito restrito: toque de novo para conceder'; return toast('Cliente com crédito restrito. Toque de novo para confirmar.'); }
     const id = f.dataset.id, L0 = id && S.emp.find(x => x.id === id);
     if (L0 && temPlano(L0)) Object.assign(body, { modalidade: 'parcelado', freq: 'personalizado', n: L0.plano.length, primeiroVenc: L0.plano[0].d, taxa: +L0.taxa || 0, parcela: +L0.parcela || 0 });
     if (L0?.vencs && (L0.freq !== body.freq || L0.primeiroVenc !== body.primeiroVenc)) body.vencs = null;
@@ -2570,7 +2584,7 @@ document.addEventListener('submit', async e => {
   } else if (f.id === 'fcli') {
     const nome = g('nome').trim(); if (!nome) return toast('Informe o nome.'); const id = f.dataset.id;
     if (S.cli.some(c => c.id !== id && c.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe cliente com esse nome.');
-    const body = { nome, tel: g('tel').trim(), cpf: g('cpf').trim(), end: g('end').trim(), ref: g('ref').trim(), indic: g('indic').trim(), ocup: g('ocup').trim(), renda: num(g('renda')), garantia: g('garantia').trim(), vip: f.elements.vip.checked, sit: g('sit'), obs: g('obs').trim() };
+    const body = { nome, tel: g('tel').trim(), cpf: g('cpf').trim(), end: g('end').trim(), ref: g('ref').trim(), indic: g('indic').trim(), ocup: g('ocup').trim(), renda: num(g('renda')), garantia: g('garantia').trim(), vip: f.elements.vip.checked, restrito: f.elements.restrito.checked, sit: g('sit'), obs: g('obs').trim() };
     if (await W(() => id ? col('clientes').doc(id).update(body) : col('clientes').add({ ...body, criado: TISO }), id ? 'Cliente atualizado' : 'Cliente cadastrado')) { close(); }
   } else if (f.id === 'fmov') {
     const body = { tipo: g('tipo'), data: g('data'), valor: num(g('valor')), desc: g('desc').trim(), conta: g('conta') }; const id = f.dataset.id;
