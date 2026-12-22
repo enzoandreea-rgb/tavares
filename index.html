@@ -183,13 +183,11 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .banner{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:12px;display:none}
 .search{flex:1 1 220px;max-width:340px}
 .sched tr.vedit{cursor:pointer}.sched tr.vedit:active td{background:rgba(255,255,255,.04)}.sched .valt{color:var(--gold,#c9a96a);font-size:.85em}.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
-.alr{position:fixed;inset:0;z-index:90;background:linear-gradient(180deg,#A50F2D,#5C0719);color:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex}
-.alr>div{margin:auto;width:min(520px,100%);padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 22px);display:flex;flex-direction:column;gap:14px}
-.alr .ic{width:76px;height:76px;margin:0 auto;fill:none;stroke:#FFD84D;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(prefers-reduced-motion:no-preference){.alr .ic{animation:alrp 1s ease-in-out 3}@keyframes alrp{50%{transform:scale(1.14)}}}
-.alr h2{font-family:Montserrat,system-ui,sans-serif;font-size:clamp(27px,8.2vw,36px);font-weight:700;line-height:1.08;text-align:center;text-transform:uppercase;margin:0;color:#fff}.alr .sub{text-align:center;font-size:17px;font-weight:700;color:#FFD84D;margin:0}.alr .quem{text-align:center;font-size:19px;font-weight:600;margin:0;overflow-wrap:anywhere}
-.alr ul{list-style:none;margin:0;padding:2px 16px;background:rgba(0,0,0,.3);border-radius:14px}.alr li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:11px 0;font-size:14.5px;line-height:1.35}.alr li+li{border-top:1px solid rgba(255,255,255,.18)}.alr li b{font-size:17px;text-align:right;font-variant-numeric:tabular-nums}.alr li small{display:block;font-size:12.5px;font-weight:500}
-.alr p{margin:0;font-size:14.5px;line-height:1.45}.alr .perg{font-size:17px;font-weight:700;text-align:center}.alr label{display:flex;gap:12px;align-items:center;font-size:14.5px;font-weight:600;line-height:1.35;color:#fff}.alr label input{width:26px;height:26px;min-height:26px;flex:none}
-.alr button{font:inherit;border-radius:14px;cursor:pointer;width:100%}.alr .nao{background:#fff;color:#7A0A22;border:0;font-size:18px;font-weight:700;min-height:60px}.alr .sim2{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55);font-size:14px;font-weight:600;min-height:46px}.alr .sim2:disabled{border-style:dashed;cursor:default;color:#F3C9D1}.alr button:focus-visible{outline:3px solid #FFD84D;outline-offset:2px}
+.alr{--sf:rgba(40,2,11,.42);--sf2:rgba(40,2,11,.6);--line:rgba(255,255,255,.17);--ink:#FBF1E6;--mut:#EBC6C9;--gold:#E9CF95;--navy:rgba(40,2,11,.55);position:fixed;inset:0;z-index:90;background:linear-gradient(180deg,#A50F2D,#5C0719);color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;animation:in .22s ease-out}@media(prefers-reduced-motion:reduce){.alr{animation:none}}
+.alr>div{margin:auto;width:min(560px,100%);min-height:100%;padding:calc(env(safe-area-inset-top) + 22px) max(4vw,18px) calc(env(safe-area-inset-bottom) + 22px);display:flex;flex-direction:column}
+.alr .cab{display:flex;align-items:center;gap:14px}.alr .cab i{flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--sf);border:1px solid var(--line);color:var(--gold)}.alr .cab svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.alr h2{font-size:clamp(26px,7.4vw,32px);line-height:1.1}
+.alr .quem{margin:14px 0;font-size:17px;line-height:1.7;font-weight:600;overflow-wrap:anywhere}.alr .tag{background:var(--ink);color:#8E0E27;margin-right:6px}.alr .sim{border:1px solid var(--line)}.alr .sim small,.alr .sim .g div span{color:var(--mut)}.alr .sim b{font-size:32px;line-height:1.2;color:var(--gold)}.alr .sec{margin:20px 0 10px}.alr .row,.alr .row:hover{cursor:default;background:none}.alr .note{margin:0;color:var(--ink)}
+.alr .perg{font-family:"Playfair Display",Georgia,serif;font-size:20px;font-weight:600;line-height:1.3;margin:auto 0 0;padding-top:22px}.alr .check{margin-top:14px;line-height:1.4}.alr .check input{flex:none;margin:0}.alr .btn{width:100%;margin-top:10px}.alr .nao{margin-top:16px;min-height:52px}.alr .sim2:disabled{color:var(--mut);cursor:default}
 .restr{background:light-dark(#FCE6DA,#3B1D10);border:1px solid var(--late);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45;color:var(--ink)}.restr b{display:block;color:var(--late);font-size:14px;margin-bottom:2px}
 .check{display:flex;gap:8px;align-items:center;font-weight:600;color:var(--ink)}.check input{width:22px;min-height:22px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}table.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;padding:12px 2px;border-bottom:1px solid var(--line)}table.stack td{display:block;border:0;padding:0;text-align:start;font-size:14px;font-variant-numeric:tabular-nums}table.stack td::before{content:attr(data-l);display:block;font-size:11px;font-weight:500;color:var(--mut);margin-bottom:1px}table.stack td:first-child{grid-column:1/-1;font-family:'Playfair Display',serif;font-size:17px;font-weight:600}table.stack td:first-child::before{display:none}table.stack td:empty{display:none}}
@@ -1709,24 +1707,24 @@ async function salvarVencs(L, v, msg) {
 /* crédito restrito: carimbo manual do cliente com histórico de pagamento difícil; avisa ao conceder novo empréstimo */
 const restrTag = c => c?.restrito ? ' <span class="tag t-Ematraso">Crédito restrito</span>' : '';
 function fatosRestr(cid) { // só o que está registrado no app; linha zerada não aparece
-  const t = { atr: 0, dias: 0, par: 0, parV: 0, atu: 0, atuD: 0, ren: 0 };
-  for (const L of S.emp) if (L.cliente === cid) { const r = R(L.id);
+  const t = { atr: 0, dias: 0, ab: 0, par: 0, parV: 0, atu: 0, atuD: 0, ren: 0 };
+  for (const L of S.emp) if (L.cliente === cid) { const r = R(L.id); if (r.saldo > 0.005) t.ab++;
     if (r.status === 'Parado' || r.status === 'Perdido') { t.par++; t.parV += r.saldo; } else { t.atr += r.atraso; t.dias = Math.max(t.dias, r.dias); }
     t.atu += r.atuN; t.atuD += r.atuDias; if (L.reneg && L.reneg.tipo !== 'renovacao') t.ren++; }
-  const sd = score(cid).saldo, li = (l, v, d) => `<li><span>${l}</span><b>${v}${d ? `<small>${d}</small>` : ''}</b></li>`, pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-  return li('Saldo em aberto', sd > 0.005 ? R$(sd) : 'Nenhum') + (t.atr > 0.005 ? li('Em atraso agora', R$(t.atr), 'há ' + pl(t.dias, 'dia', 'dias')) : '')
-    + (t.par ? li('Contratos parados ou perdidos', t.par, R$(t.parV)) : '') + (t.atu ? li('Débitos atualizados por atraso', t.atu + '×', pl(t.atuD, 'dia', 'dias') + ' de atraso') : '') + (t.ren ? li('Dívidas renegociadas', t.ren + '×') : '');
+  const li = (l, d, v) => `<div class="row"><div><div class="nm">${l}</div>${d ? `<div class="meta">${d}</div>` : ''}</div><div class="val">${v}</div></div>`;
+  const h = (t.par ? li('Parados ou perdidos', `${t.par} contrato${t.par === 1 ? '' : 's'}`, R$(t.parV)) : '') + (t.atu ? li('Débitos atualizados por atraso', `${t.atuD} dia${t.atuD === 1 ? '' : 's'} de atraso acumulados`, t.atu + '×') : '') + (t.ren ? li('Dívidas renegociadas', '', t.ren + '×') : '');
+  return `<div class="sim"><small>Saldo em aberto</small><div><b>${R$(score(cid).saldo)}</b></div><div class="g"><div><span>Em atraso</span>${R$(t.atr)}</div><div><span>Dias de atraso</span>${t.dias}</div><div><span>Contratos</span>${t.ab}</div></div></div>${h ? `<div class="sec"><h3>Histórico</h3></div><div class="list">${h}</div>` : ''}`;
 }
 /* alerta de tela cheia: na escolha do cliente e, de novo, antes de gravar (com o valor). Seguir só libera depois da espera. */
 function alertaRestr(c, valor, seguir) {
   document.querySelector('.alr')?.remove(); const fim = valor > 0, el = document.createElement('div'); el.className = 'alr'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'alrT');
-  el.innerHTML = `<div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20.5h20z"/><path d="M12 10v5M12 17.8v.1"/></svg>
-   <h2 id="alrT">${fim ? 'Confirme o risco' : 'Cliente com crédito restrito'}</h2><p class="sub">Histórico de inadimplência elevado</p><p class="quem">${esc(c.nome)}</p>
-   <ul>${fim ? `<li><span>Valor deste empréstimo</span><b>${R$(valor)}</b></li><li><span>Total em risco com o cliente</span><b>${R$(score(c.id).saldo + valor)}</b></li>` : fatosRestr(c.id)}</ul>
-   ${!fim && c.obs ? `<p><b>Sua anotação:</b> ${esc(c.obs)}</p>` : ''}
+  el.innerHTML = `<div><div class="cab"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/></svg></i><h2 id="alrT">${fim ? 'Confirme o risco' : 'Cliente com crédito restrito'}</h2></div>
+   <p class="quem">${esc(c.nome)}<br><span class="tag">Histórico de inadimplência elevado</span></p>
+   ${fim ? `<div class="sim"><small>Valor deste empréstimo</small><div><b>${R$(valor)}</b></div><div class="g" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><span>Já em aberto</span>${R$(score(c.id).saldo)}</div><div><span>Total em risco</span>${R$(score(c.id).saldo + valor)}</div></div></div>` : fatosRestr(c.id)}
+   ${!fim && c.obs ? `<div class="sec"><h3>Sua anotação</h3></div><p class="note">${esc(c.obs)}</p>` : ''}
    <p class="perg">${fim ? 'Se ele não pagar, você aceita perder esse valor?' : 'Vale a pena emprestar de novo para este cliente?'}</p>
-   ${fim ? '<label><input type="checkbox"> Conheço o histórico deste cliente e assumo o risco de não receber.</label>' : ''}
-   <button type="button" class="nao">Não emprestar</button><button type="button" class="sim2" disabled></button></div>`;
+   ${fim ? '<label class="check"><input type="checkbox"> Conheço o histórico deste cliente e assumo o risco de não receber.</label>' : ''}
+   <button type="button" class="btn gold nao">Não emprestar</button><button type="button" class="btn sim2" disabled></button></div>`;
   document.body.appendChild(el); const sim = el.querySelector('.sim2'), ck = el.querySelector('input'), txt = fim ? `Conceder ${R$(valor)} mesmo assim` : 'Continuar mesmo assim'; let seg = 5;
   const pinta = () => { sim.disabled = seg > 0 || (ck && !ck.checked); sim.textContent = seg > 0 ? `${txt} (aguarde ${seg}s)` : txt; };
   const tm = setInterval(() => { seg--; if (seg <= 0) clearInterval(tm); pinta(); }, 1000), sai = () => { clearInterval(tm); el.remove(); };
