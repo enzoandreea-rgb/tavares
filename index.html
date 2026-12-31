@@ -182,7 +182,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .welcome{max-width:560px;margin:8px auto 0;text-align:center}.welcome img{width:96px;height:96px;border-radius:22px;margin:6px auto 14px;display:block}.welcome h2{font-family:"Playfair Display",serif;font-size:28px;margin:0 0 8px}.welcome .opts{display:grid;gap:10px;margin:20px 0}.filebtn{position:relative;overflow:hidden}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 .banner{background:light-dark(#FBF0D9,#3A2C0C);color:var(--warn);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:12px;display:none}
 .search{flex:1 1 220px;max-width:340px}
-.sched tr.vedit{cursor:pointer}.sched tr.vedit:active td{background:rgba(255,255,255,.04)}.sched .valt{color:var(--gold,#c9a96a);font-size:.85em}.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
+.aj-row{grid-template-columns:40px minmax(0,1.15fr) minmax(0,1fr);padding:4px;border-radius:12px;border:1px solid transparent}.aj-row.on{border-color:var(--gold)}.aj-row.foco{background:rgba(201,169,104,.12)}.aj-n{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:0}.aj-row.on .aj-n{background:var(--gold);color:#0A1428}.aj-s{grid-column:2/-1;font-size:12px;color:var(--mut)}.aj-pan{border-color:var(--gold)}.aj-pan [hidden]{display:none}.sched tr.vedit{cursor:pointer}.sched tr.vedit:active td{background:rgba(255,255,255,.04)}.sched .valt{color:var(--gold,#c9a96a);font-size:.85em}.sched td.pg{color:var(--ok)}.sched td.at{color:var(--late);font-weight:600}
 .alr{--sf:rgba(40,2,11,.42);--sf2:rgba(40,2,11,.6);--line:rgba(255,255,255,.17);--ink:#FBF1E6;--mut:#EBC6C9;--gold:#E9CF95;--navy:rgba(40,2,11,.55);position:fixed;inset:0;z-index:90;background:linear-gradient(180deg,#A50F2D,#5C0719);color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;animation:in .22s ease-out}@media(prefers-reduced-motion:reduce){.alr{animation:none}}
 .alr>div{margin:auto;width:min(560px,100%);min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,18px) calc(env(safe-area-inset-bottom) + 22px);display:flex;flex-direction:column}
 .alr .cab{display:flex;align-items:center;gap:12px}.alr .brv{flex:none;width:clamp(104px,31vw,140px);height:auto;display:block;margin-left:-8px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}@media(prefers-reduced-motion:no-preference){.alr .brv{animation:brv .45s ease-out .2s 2}@keyframes brv{25%{transform:translateX(5px) rotate(4deg)}60%{transform:translateX(-3px) rotate(-2deg)}}}
@@ -475,7 +475,8 @@ function calc(L, pays, cfg, today) {
   R.lancTotal = r2(atus.reduce((s, a) => s + (+a.mora || 0), 0));
   let lancPago = 0; for (const p of pays) lancPago += +p.moraLanc || 0;
   R.lanc = r2(Math.max(0, R.lancTotal - lancPago)); if (R.lanc < 0.01) R.lanc = 0;
-  if (ult) { const dU = P(ult.data); for (let k = +ult.q0 || 0; k < Math.min(+ult.k || 0, R.sched.length); k++) if (R.sched[k] < dU) R.sched[k] = dU; }
+  /* cronograma ajustado depois da atualização: as datas dele já são as combinadas e não são empurradas de novo */
+  if (ult && !(L.ajEm && L.ajEm > (ult.criado || ''))) { const dU = P(ult.data); for (let k = +ult.q0 || 0; k < Math.min(+ult.k || 0, R.sched.length); k++) if (R.sched[k] < dU) R.sched[k] = dU; }
   const credit = rot ? pago : pago + amort;
   const maxK = rot ? R.sched.length : R.n;
   const tol = Math.max(0.1, R.parcela * 0.002);
@@ -483,6 +484,7 @@ function calc(L, pays, cfg, today) {
   else R.quitadas = R.parcela > 0 ? Math.min(maxK, Math.floor((credit + tol) / R.parcela)) : 0;
   R.vencidas = R.sched.filter(d => d < today).length;
   if (!rot) R.vencidas = Math.min(R.vencidas, R.n);
+  if (vals) { R.vencidas = R.quitadas; while (R.vencidas < R.n && R.sched[R.vencidas] < today) R.vencidas++; } // paga adiantada não esconde o atraso de outra remarcada para antes dela
   R.hojeK = R.sched.findIndex(d => +d === +today) + 1;
   const parcial = r2(credit - cum(R.quitadas));
   R.atraso = r2(Math.max(0, cum(R.vencidas) - credit)); if (R.atraso < tol) R.atraso = 0;
@@ -1552,7 +1554,7 @@ function renegInfo(L, r) {
   if (L.reneg?.tipo === 'renovacao') { const temPag = S.pag.some(p => p.emp === L.id), x = L.reneg; return `<div class="card" style="margin-top:10px"><span>Renovação de ${dBR(x.data)}</span><em>Saldo anterior ${R$(x.saldoAnterior)} · pago ${R$(x.entrada)} (juros ${R$(x.juros)}${x.amort ? ' + amortização ' + R$(x.amort) : ''}${x.capitalizado ? ' · juros não pagos somados ao principal ' + R$(x.capitalizado) : ''}${x.mora ? ' · mora ' + R$(x.mora) : ''}) · novo principal ${R$(L.valor)}</em>${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer renovação</button>`}</div>`; }
   if (L.situacao === 'substituido') { const novo = S.emp.find(e => e.id === L.renegPara); if (novo?.reneg?.tipo === 'soma') return `<p class="note">Somado a outros débitos em ${dBR(L.renegData)}: saldo de ${R$(L.saldoTransferido)} foi para o débito único de ${R$(novo.parcela)} com vencimento em ${dBR(novo.primeiroVenc)}.</p><button class="btn" data-emp="${novo.id}">Abrir débito somado</button>`; return `<p class="note">Encerrado por renegociação em ${dBR(L.renegData)}: saldo de ${R$(L.saldoTransferido)} transferido para ${novo ? (temPlano(novo) ? `o acordo de ${novo.plano.length} parcela${novo.plano.length > 1 ? 's' : ''} (${R$(novo.reneg?.total)})` : 'o contrato de ' + R$(novo.parcela) + ' × ' + (novo.n || 1)) : 'o contrato de renegociação'}.</p>${novo ? `<button class="btn" data-emp="${novo.id}">Abrir contrato novo</button>` : ''}`; }
   if (L.reneg?.tipo === 'soma') { const temPag = S.pag.some(p => p.emp === L.id); return `<div class="card" style="margin-top:10px"><span>Soma de débitos de ${dBR(L.reneg.data)}</span><em>${L.reneg.origem.length + (L.reneg.parciais || []).length} contratos somados${(L.reneg.parciais || []).length ? ` (${L.reneg.parciais.length} só a parcela)` : ''} · ${R$(L.reneg.saldoAnterior)}${L.reneg.acrescimo ? ' + acréscimo ' + R$(L.reneg.acrescimo) : ''} · vencimento pactuado ${dBR(L.primeiroVenc)}</em>${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer soma</button>`}</div>`; }
-  if (L.reneg) { const temPag = S.pag.some(p => p.emp === L.id); return `<div class="card" style="margin-top:10px"><span>Renegociação de ${dBR(L.reneg.data)}</span><em>Saldo anterior ${R$(L.reneg.saldoAnterior)} · entrada ${R$(L.reneg.entrada)} · ${L.reneg.modo === 'plano' ? `acordo com datas livres: ${L.n} parcela${L.n > 1 ? 's' : ''}, total ${R$(L.reneg.total)}` : 'acréscimo ' + R$(L.reneg.acrescimo)} · desconto ${R$(L.reneg.desconto)} · ${L.reneg.origem.length} contrato(s) encerrado(s)</em>${L.reneg.quebra ? `<em>Regra de quebra: ${quebraTxt(L.reneg.quebra)}</em>` : ''}${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer renegociação</button>`}</div>`; }
+  if (L.reneg) { const temPag = S.pag.some(p => p.emp === L.id); return `<div class="card" style="margin-top:10px"><span>Renegociação de ${dBR(L.reneg.data)}</span><em>Saldo anterior ${R$(L.reneg.saldoAnterior)} · entrada ${R$(L.reneg.entrada)} · ${L.reneg.modo === 'plano' ? `acordo com datas livres: ${(n => `${n} parcela${n > 1 ? 's' : ''}`)(L.ajustes?.[0]?.antes.n ?? L.n)}, total ${R$(L.reneg.total)}` : 'acréscimo ' + R$(L.reneg.acrescimo)} · desconto ${R$(L.reneg.desconto)} · ${L.reneg.origem.length} contrato(s) encerrado(s)</em>${L.reneg.quebra ? `<em>Regra de quebra: ${quebraTxt(L.reneg.quebra)}</em>` : ''}${temPag ? '<em>Para desfazer, exclua antes os pagamentos deste contrato.</em>' : `<button class="btn del" data-rnundo="${L.id}" style="margin-top:8px">Desfazer renegociação</button>`}</div>`; }
   return '';
 }
 V.renegociar = () => {
@@ -1663,12 +1665,12 @@ function sheetEmp(id) {
   const pays = S.pag.filter(p => p.emp === id).sort((a, b) => b.data.localeCompare(a.data));
   const credit = r.rot ? r.pago : r.pago + r.amort;
   const rows = r.sched.slice(0, r.rot ? Math.min(r.sched.length, r.vencidas + 4) : 400).map((d, k) => {
-    const vk = r.val(k), paid = Math.max(0, Math.min(vk, credit - r.cum(k))); const st = paid >= vk - 0.1 ? 'Paga' : d < TODAY ? (paid > 0 ? 'Parcial' : 'Atrasada') : (+d === +TODAY ? 'Hoje' : (paid > 0 ? 'Parcial' : 'A vencer'));
+    const vk = r.val(k), paid = Math.max(0, Math.min(vk, credit - r.cum(k))); const st = paid >= vk - 0.1 ? 'Paga' : d < TODAY ? (paid > 0 ? 'Parcial' : 'Atrasada') : (+d === +TODAY ? 'Hoje' : (paid > 0 ? 'Parcial' : 'A vencer')), pq = (st === 'Parcial' || st === 'Hoje') && paid > 0.1;
     const ed = L.situacao !== 'substituido' && st !== 'Paga', alt = L.vencs && L.vencs[k] != null;
-    return `<tr${ed ? ` class="vedit" data-venc="${id}:${k}"` : ''}><td>${k + 1}</td><td>${dBR(d)}${alt ? ' <span class="valt" title="data alterada">✎</span>' : ''}</td><td class="n">${R$(vk)}</td><td class="${st === 'Paga' ? 'pg' : st === 'Atrasada' ? 'at' : ''}">${st}${st === 'Parcial' ? ' (' + R$(paid) + ')' : ''}</td></tr>`; }).join('');
+    return `<tr${ed ? ` class="vedit" data-venc="${id}:${k}"` : ''}><td>${k + 1}</td><td>${dBR(d)}${alt ? ' <span class="valt" title="data alterada">✎</span>' : ''}</td><td class="n">${R$(vk)}</td><td class="${st === 'Paga' ? 'pg' : st === 'Atrasada' ? 'at' : ''}">${st}${pq ? (st === 'Hoje' ? ' (pago ' : ' (') + R$(paid) + ')' : ''}</td></tr>`; }).join('');
   open(`<h2>${esc(cli?.nome || 'Cliente removido')}</h2><p class="note"><span class="tag t-${r.status.replace(/\s/g, '')}">${r.status}</span> ${atuTag(r)} · ${L.reneg ? (L.reneg.tipo === 'renovacao' ? 'renovação de ' : 'contrato de renegociação de ') + dBR(L.reneg.data) : L.situacao === 'substituido' ? (S.emp.find(e => e.id === L.renegPara)?.reneg?.tipo === 'renovacao' ? 'encerrado por renovação' : 'encerrado por renegociação') : L.importado ? 'importado da planilha antiga' : 'emprestado ' + R$(L.valor) + ' em ' + dBR(L.data)}</p>
   <div class="sim"><small>Saldo devedor</small><div><b>${R$(r.saldo)}</b></div><div class="g">
-   <div><span>${r.rot ? 'Juros/período' : r.plano ? 'Próx. parcela' : 'Parcela'}</span>${R$(r.parcela)}</div><div><span>${r.rot ? 'Principal' : 'Total'}</span>${R$(r.rot ? r.principalAberto : r.total)}</div><div><span>${r.plano ? 'Juros do acordo' : 'Taxa'}</span>${pct(L.taxa)} a.m.</div>
+   <div><span>${r.rot ? 'Juros/período' : r.plano ? 'Próx. parcela' : 'Parcela'}</span>${R$(r.parcela)}</div><div><span>${r.rot ? 'Principal' : 'Total'}</span>${R$(r.rot ? r.principalAberto : r.total)}</div><div><span>${L.reneg?.modo === 'plano' ? 'Juros do acordo' : 'Taxa'}</span>${pct(L.taxa)} a.m.</div>
    <div><span>Pago</span>${R$(r.pago + r.amort)}</div><div><span>Em atraso</span>${R$(r.atraso)}</div><div><span>Dias de atraso</span>${r.dias}</div></div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">${r.quitado || r.status === 'Encerrado' ? '' : `<button class="btn gold" data-pay="${id}">Registrar pagamento</button>`}${r.atraso > 0 && r.cobravel ? `<button class="btn" data-atu="${id}">Atualizar débito</button>` : ''}${wa(cli, r.atraso + r.hojeValor || r.parcela, r.prox || TODAY)}${podeRenovar(L, r) ? `<button class="btn" data-renovar="${id}">Renovar</button>` : ''}${r.cobravel && L.situacao !== 'substituido' ? `<button class="btn" data-rnemp="${id}">Renegociar</button>` : ''}<button class="btn" data-edit-emp="${id}">Editar</button><button class="btn" data-hdoc="${id}">Histórico</button></div>
   ${L.situacao === 'substituido' ? '' : `<label>Situação<select data-sit="${id}">${[['ativo', 'Ativo'], ['recorrente', 'Ativo (cobrança recorrente)'], ['renegociado', 'Renegociado'], ['parado', 'Parado (recuperação)'], ['perdido', 'Perdido (baixa)']].map(([v, l]) => `<option value="${v}"${(L.situacao || 'ativo') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
@@ -1678,9 +1680,94 @@ function sheetEmp(id) {
   ${atuInfo(L, r)}
   <div class="sec"><h3>Pagamentos</h3><span>${pays.length}</span></div>
   <div class="list">${pays.length ? pays.map(p => `<div class="row" style="cursor:default"><div><div class="nm">${R$((+p.valor || 0) + (+p.amort || 0) + (+p.mora || 0))}</div><div class="meta">${dBR(p.data)} · ${esc(p.forma || '')}${+p.amort ? ' · amortização ' + R$(p.amort) : ''}${+p.mora ? ' · mora ' + R$(p.mora) : ''}${p.obs ? ' · ' + esc(p.obs) : ''}</div></div><div class="val">${p.somaPara ? `<button class="btn" data-emp="${p.somaPara}" style="min-height:36px;padding:6px 10px">Ver soma</button>` : `<button class="btn del" data-del-pag="${p.id}" style="min-height:36px;padding:6px 10px">Excluir</button>`}</div></div>`).join('') : '<div class="empty">Nenhum pagamento ainda.</div>'}</div>
-  <div class="sec"><h3>Cronograma</h3><span>${r.rot ? 'juros por período' : r.n + ' parcelas'}</span></div>${L.situacao === 'substituido' ? '' : '<p class="note" style="margin:-4px 0 8px">Toque numa parcela em aberto para mudar a data dela.</p>'}
+  <div class="sec"><h3>Cronograma</h3><span>${r.rot ? 'juros por período' : r.n + ' parcelas'}</span></div>${L.situacao === 'substituido' ? '' : (r.rot ? '<p class="note" style="margin:-4px 0 8px">Toque num período em aberto para mudar a data dele.</p>' : r.quitado || !(r.n > r.quitadas) ? '' : `<p class="note" style="margin:-4px 0 8px">Toque numa parcela em aberto para mudar a data ou o valor.</p><div style="margin:0 0 10px"><button class="btn" data-aj="${id}">Juntar, dividir ou ajustar parcelas</button></div>`)}
+  ${ajInfo(L)}
   <div class="scroll"><table class="sched"><thead><tr><th>#</th><th>Vencimento</th><th class="n">Valor</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div style="margin-top:26px"><button class="btn del" data-del-emp="${id}">Excluir empréstimo</button></div>`);
+}
+/* ---------- ajustar parcelas: data e valor de cada parcela em aberto, juntar, dividir, incluir ou tirar, sem refazer a negociação ----------
+   O que já foi pago fica como está. A parcela paga em parte vira duas: a parte paga (quitada) e o que falta (editável). */
+function ajBase(L, r) {
+  const credit = r.pago + r.amort, parcial = r2(credit - r.cum(r.quitadas)), corta = parcial > 0.1, fixas = [], abertas = [];
+  for (let k = 0; k < r.n; k++) { const d = ISO(r.sched[k]), v = r2(r.val(k));
+    if (k < r.quitadas) fixas.push({ d, v });
+    else if (k === r.quitadas && corta) { fixas.push({ d, v: parcial }); abertas.push({ k, d, v: r2(v - parcial), de: v, pago: parcial }); }
+    else abertas.push({ k, d, v }); }
+  return { fixas, abertas };
+}
+const ajSoma = a => r2(a.reduce((s, p) => s + (+p.v || 0), 0));
+const ajOrd = a => a.slice().sort((x, y) => String(x.d).localeCompare(String(y.d)));
+const ajTxt = x => `${x.n} em aberto (${R$(x.total)})`;
+function ajInfo(L) {
+  const a = Array.isArray(L.ajustes) ? L.ajustes : [], u = a[a.length - 1]; if (!u || L.situacao === 'substituido') return '';
+  return `<div class="card" style="margin:0 0 10px"><span>Cronograma ajustado em ${dBR(u.data)}</span><em>${ajTxt(u.de)} → ${ajTxt(u.para)}</em><button class="btn" data-ajundo="${L.id}" style="margin-top:8px;min-height:38px;padding:6px 12px">Desfazer este ajuste</button></div>`;
+}
+function sheetAjuste(id, foco) {
+  const L = S.emp.find(e => e.id === id); if (!L) return close(); const r = R(id), cli = cliById(L.cliente), { fixas, abertas } = ajBase(L, r);
+  if (r.rot || !abertas.length) return toast('Não há parcela em aberto para ajustar.');
+  const antes = ajSoma(abertas); let rows = abertas.map(p => ({ ...p })), mov = null, pn = {}, sujo = false;
+  open(`<h2>Ajustar parcelas</h2><p class="note">${esc(cli?.nome || '')} · falta receber ${R$(antes)}. Mude a data ou o valor direto na linha. Para juntar ou dividir, toque no número da parcela. O que você não mexer fica como está.${r.lanc > 0 ? ` A mora lançada de ${R$(r.lanc)} é cobrada à parte e não entra aqui.` : ''}</p>
+  <form id="faj" class="stack" novalidate><div class="pl-list" id="ajList"></div><div id="ajMov"></div><div class="chips" id="ajChips"></div><div id="ajPan"></div><div class="sim" id="ajSim"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold" type="submit">Salvar cronograma</button><button type="button" class="btn" data-ajv="${id}">Voltar sem salvar</button></div></form>`);
+  const f = $('#faj'), q = s => f.querySelector(s), marc = () => rows.filter(p => p.sel);
+  const lista = () => {
+    q('#ajList').innerHTML = rows.map((p, i) => `<div class="pl-row aj-row${p.sel ? ' on' : ''}"><button type="button" class="aj-n" data-i="${i}" aria-pressed="${!!p.sel}" aria-label="Marcar parcela ${i + 1}">${p.sel ? '✓' : i + 1}</button><input type="date" aria-label="Data da parcela ${i + 1}" data-ajd="${i}" value="${esc(p.d)}"><input type="number" step="0.01" min="0" inputmode="decimal" aria-label="Valor da parcela ${i + 1}" data-ajval="${i}" value="${esc(p.v)}">${p.pago ? `<small class="aj-s">era ${R$(p.de)}, já pagou ${R$(p.pago)}</small>` : ''}</div>`).join('');
+    const m = marc().length;
+    q('#ajChips').innerHTML = `<button type="button" class="chip" data-ajadd>+ Parcela</button>${rows.length > 1 ? `<button type="button" class="chip" data-ajall>${m === rows.length ? 'Desmarcar todas' : 'Marcar todas'}</button>` : ''}`;
+  };
+  const movShow = () => { const seg = mov ? rows.filter((p, i) => i !== mov.i && p.d >= mov.de).length : 0;
+    q('#ajMov').innerHTML = seg && mov.dd ? `<button type="button" class="chip" data-ajmov>Mover também ${seg === 1 ? 'a seguinte' : `as ${seg} seguintes`} (${mov.dd > 0 ? '+' : '−'}${Math.abs(mov.dd)} dia${Math.abs(mov.dd) > 1 ? 's' : ''})</button>` : ''; };
+  const painel = () => { const m = marc(); sujo = false; if (!m.length) { q('#ajPan').innerHTML = ''; return; }
+    pn = { v: ajSoma(m), n: m.length > 1 ? 1 : 2, d: ajOrd(m)[0].d, fr: 'semanal' };
+    q('#ajPan').innerHTML = `<div class="card aj-pan"><span>${m.length === 1 ? '1 parcela marcada' : m.length + ' parcelas marcadas'} · ${R$(pn.v)}</span>
+     <div class="grid2" style="margin-top:8px"><label>Valor total combinado<input data-pn="v" type="number" step="0.01" min="0" inputmode="decimal" value="${pn.v}"></label><label>Em quantas parcelas<input data-pn="n" type="number" min="1" max="120" step="1" inputmode="numeric" value="${pn.n}"></label>
+     <label><i id="ajDl" style="font-style:normal">Vencimento</i><input data-pn="d" type="date" value="${esc(pn.d)}"></label><label id="ajFr">A cada<select data-pn="fr"><option value="semanal">Semana</option><option value="quinzenal">Quinzena</option><option value="mensal">Mês</option></select></label></div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn pri" data-ajgo></button><button type="button" class="btn del" data-ajrem>Tirar do cronograma</button></div></div>`; painUpd(); };
+  const novas = () => { const n = Math.min(120, Math.max(1, Math.floor(+pn.n || 1))), T = r2(+pn.v || 0); if (!(T > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(pn.d || '')) return null;
+    const c = Math.floor(Math.round(T * 100) / n) / 100; if (!(c > 0)) return null;
+    return schedule({ freq: n > 1 ? pn.fr : 'unico', primeiroVenc: pn.d }, cfg().holSet, n).map((d, i) => ({ d: ISO(d), v: i === n - 1 ? r2(T - c * (n - 1)) : c })); };
+  const painUpd = () => { const b = q('[data-ajgo]'); if (!b) return; const x = novas(), m = marc().length;
+    q('#ajFr').hidden = !(+pn.n > 1); q('#ajDl').textContent = +pn.n > 1 ? '1º vencimento' : 'Vencimento';
+    b.disabled = !x; b.textContent = !x ? 'Informe valor e data' : x.length === 1 ? `${m > 1 ? 'Juntar em 1 parcela' : 'Trocar por 1 parcela'} de ${R$(x[0].v)}` : `${m > 1 ? 'Trocar por' : 'Dividir em'} ${x.length} de ${R$(x[0].v)}`; };
+  const resumo = () => { const t = ajSoma(rows), df = r2(t - antes), ps = rows.filter(p => p.d && p.d < TISO), av = [];
+    if (ps.length) av.push(`${ps.length === 1 ? 'Uma parcela fica' : ps.length + ' parcelas ficam'} com data antes de hoje (${ajOrd(ps).map(p => dBR(p.d)).join(', ')}) e ${ps.length === 1 ? 'conta' : 'contam'} como atraso.`);
+    q('#ajSim').innerHTML = `<small>Falta receber depois do ajuste</small><div><b>${R$(t)}</b> <small>em ${rows.length} parcela${rows.length === 1 ? '' : 's'}</small></div><p class="rn-modo" style="color:${df ? '#F0C77A' : '#AEB5C4'}">${df ? `${R$(Math.abs(df))} ${df > 0 ? 'a mais' : 'a menos'} do que estava combinado (${R$(antes)}).` : 'O total não mudou.'}</p>${av.map(a => `<p class="rn-modo" style="color:#F0C77A">${a}</p>`).join('')}`; };
+  const tudo = () => { lista(); movShow(); painel(); resumo(); };
+  f.addEventListener('input', e => { const ds = e.target.dataset;
+    if (ds.ajd !== undefined) { const i = +ds.ajd, v = e.target.value; if (!mov || mov.i !== i) mov = { i, de: rows[i].d }; rows[i].d = v; mov.dd = v ? diff(P(v), P(mov.de)) : 0; movShow(); if (rows[i].sel && !sujo) painel(); }
+    else if (ds.ajval !== undefined) { rows[+ds.ajval].v = e.target.value; if (rows[+ds.ajval].sel && !sujo) painel(); }
+    else if (ds.pn) { pn[ds.pn] = e.target.value; sujo = true; painUpd(); }
+    resumo(); });
+  f.addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; const ds = t.dataset;
+    if (ds.i !== undefined) { rows[+ds.i].sel = !rows[+ds.i].sel; lista(); painel(); }
+    else if (ds.ajall !== undefined) { const on = marc().length < rows.length; rows.forEach(p => p.sel = on); lista(); painel(); }
+    else if (ds.ajadd !== undefined) { const u = ajOrd(rows).pop(); rows.push({ d: ISO(addD(u?.d ? P(u.d) : TODAY, 7)), v: '' }); mov = null; lista(); movShow(); resumo(); q(`[data-ajval="${rows.length - 1}"]`)?.focus(); }
+    else if (ds.ajmov !== undefined) { const a = P(mov.de), n = P(rows[mov.i].d), pm = n.getUTCDate() === a.getUTCDate(), mD = (n.getUTCFullYear() - a.getUTCFullYear()) * 12 + n.getUTCMonth() - a.getUTCMonth();
+      rows.forEach((p, i) => { if (i !== mov.i && p.d >= mov.de) p.d = ISO(pm ? addM(P(p.d), mD) : addD(P(p.d), mov.dd)); }); mov = null; tudo(); }
+    else if (ds.ajgo !== undefined) { const x = novas(); if (!x) return; rows = ajOrd([...rows.filter(p => !p.sel), ...x]); mov = null; tudo(); toast('Confira e toque em Salvar cronograma'); }
+    else if (ds.ajrem !== undefined) { if (marc().length === rows.length) return toast('Deixe ao menos uma parcela em aberto.'); rows = rows.filter(p => !p.sel); mov = null; tudo(); }
+    else if (ds.ajv) { render.reopen = () => sheetEmp(id); sheetEmp(id); } });
+  f.addEventListener('submit', async e => { e.preventDefault(); e.stopPropagation();
+    if (marc().length) return toast('Há parcela marcada: junte, divida ou desmarque antes de salvar.');
+    if (rows.some(p => !/^\d{4}-\d{2}-\d{2}$/.test(p.d || '') || !(r2(+p.v || 0) > 0))) return toast('Toda parcela precisa de data e valor.');
+    const lim = ajOrd(rows).map(p => ({ d: p.d, v: r2(+p.v) })), b = e.submitter || q('[type=submit]');
+    if (JSON.stringify(lim) === JSON.stringify(abertas.map(p => ({ d: p.d, v: p.v })))) return toast('Nada mudou no cronograma.');
+    b.disabled = true; if (await ajSalvar(L, fixas, lim, abertas)) { render.reopen = () => sheetEmp(id); sheetEmp(id); } else b.disabled = false; });
+  tudo();
+  const el = foco != null && q(`[data-ajd="${rows.findIndex(p => p.k === foco)}"]`); if (el) { el.closest('.aj-row').classList.add('foco'); el.scrollIntoView({ block: 'center' }); }
+}
+const AJ_CAMPOS = ['plano', 'vencs', 'freq', 'n', 'primeiroVenc', 'parcela', 'taxa', 'ajEm'];
+function ajSalvar(L, fixas, abertas, antes) {
+  const plano = [...fixas, ...abertas], em = new Date().toISOString(), rn = L.reneg;
+  const body = { plano, vencs: null, freq: 'personalizado', n: plano.length, primeiroVenc: plano[0].d, parcela: abertas[0].v, ajEm: em };
+  if (rn?.modo === 'plano') { const t = tirMes(r2(rn.saldoAnterior - (rn.entrada || 0)), plano.map(p => ({ d: P(p.d), v: p.v })), P(rn.data)); if (t != null) body.taxa = Math.max(0, r2(t * 10000) / 10000); }
+  const rec = { data: TISO, criado: em, de: { n: antes.length, total: ajSoma(antes) }, para: { n: abertas.length, total: ajSoma(abertas) }, antes: Object.fromEntries(AJ_CAMPOS.map(k => [k, L[k] ?? null])) };
+  return W(() => col('emprestimos').doc(L.id).update({ ...body, ajustes: [...(Array.isArray(L.ajustes) ? L.ajustes : []), rec] }), 'Cronograma ajustado');
+}
+async function ajDesfazer(id) {
+  const L = S.emp.find(e => e.id === id), a = Array.isArray(L?.ajustes) ? L.ajustes : [], u = a[a.length - 1]; if (!u) return;
+  if ((Array.isArray(L.atu) ? L.atu : []).some(x => (x.criado || '') > u.criado)) return toast('O débito foi atualizado depois deste ajuste. Desfaça a atualização antes.');
+  if (await W(() => col('emprestimos').doc(id).update({ ...u.antes, ajustes: a.slice(0, -1) }), 'Ajuste desfeito')) sheetEmp(id);
 }
 function sheetVenc(id, k) {
   const L = S.emp.find(e => e.id === id); if (!L) return close(); const r = R(id), cli = cliById(L.cliente);
@@ -1756,7 +1843,7 @@ function sheetEmpForm(id) {
   const L = id ? S.emp.find(e => e.id === id) : null, c = cfg();
   const data = L?.data || TISO, freq = L?.freq || 'mensal';
   const pl = L && temPlano(L);
-  open(`<h2>${L ? 'Editar empréstimo' : 'Novo empréstimo'}</h2><p class="note">${pl ? 'Contrato com datas e valores livres (acordo de renegociação). As parcelas vêm do acordo: aqui dá para mudar cliente, valor de referência, data e observação. Para mudar a data de uma parcela, toque nela no cronograma.' : 'A parcela é calculada com juros fixos sobre o valor, proporcionais ao prazo. Se combinou outro valor, informe em "Parcela combinada".'}</p>
+  open(`<h2>${L ? 'Editar empréstimo' : 'Novo empréstimo'}</h2><p class="note">${pl ? 'Contrato com datas e valores livres. Aqui dá para mudar cliente, valor de referência, data e observação. Para mudar data ou valor de uma parcela, toque nela no cronograma.' : 'A parcela é calculada com juros fixos sobre o valor, proporcionais ao prazo. Se combinou outro valor, informe em "Parcela combinada".'}</p>
   <form id="femp" class="stack" data-id="${id || ''}" data-forca="${L?.contaForca ? 1 : ''}" data-plano="${pl ? 1 : ''}">
    <label>Cliente<select name="cliente" required><option value="">Selecione…</option>${cliOptions(L?.cliente)}<option value="__novo">+ Cadastrar novo cliente…</option></select></label>
    <div id="empRestr"></div>
@@ -2090,15 +2177,16 @@ function sheetFatura(cartao, mes) {
 const HCAT = { tudo: 'Tudo', receb: 'Recebimentos', emp: 'Empréstimos', reneg: 'Renegociações', caixa: 'Caixa', cli: 'Clientes', pessoal: 'Pessoal', capital: 'Capital', ajuste: 'Ajustes' };
 const HSIT = { ativo: 'Ativo', recorrente: 'Cobrança recorrente', renegociado: 'Renegociado', parado: 'Parado', perdido: 'Perdido', substituido: 'Encerrado (renegociado)' };
 const HTIPC = { aporte: 'Aporte do sócio', retirada: 'Retirada do sócio', despesa: 'Despesa', transf: 'Transferência entre contas', 'ajuste+': 'Ajuste (+)', 'ajuste-': 'Ajuste (−)' };
-const HLBL = { vencs: 'Vencimentos alterados', credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
+const HLBL = { plano: 'Parcelas', vencs: 'Vencimentos alterados', credito: 'Crédito', prazo: 'Prazo', pagasBase: 'Parcelas pagas (base)', pagoBase: 'Total pago (base)', reajPct: 'Reajuste anual', mesReaj: 'Mês do reajuste', contratacao: 'Contratação', diaVenc: 'Dia do vencimento', contaPes: 'Conta', grupo: 'Grupo', cota: 'Cota', taxaAdm: 'Taxa de administração', fundoReserva: 'Fundo de reserva', status: 'Status', contemplacao: 'Contemplação', reajustes: 'Reajustes', atu: 'Atualização de débito', moraLanc: 'Mora lançada paga', moraModo: 'Mora padrão (tipo)', moraTaxa: 'Mora padrão (% ao dia)', moraDia: 'Mora padrão (R$ por dia)', cliente: 'Cliente', valor: 'Valor', parcela: 'Parcela', n: 'Nº de parcelas', freq: 'Frequência', modalidade: 'Modalidade', data: 'Data', primeiroVenc: '1º vencimento', taxa: 'Taxa', situacao: 'Situação', obs: 'Observação',
   nome: 'Nome', tel: 'Telefone', cpf: 'CPF', end: 'Endereço', indic: 'Indicação', vip: 'VIP', restrito: 'Crédito restrito', sit: 'Situação', mora: 'Mora', amort: 'Amortização', juros: 'Juros', forma: 'Forma', emp: 'Contrato', tipo: 'Tipo', desc: 'Descrição',
   cartao: 'Cartão', pago: 'Pago', mesRef: 'Mês de referência', inv: 'Investimento', inst: 'Instituição', meta: 'Meta mensal', saldoBase: 'Saldo base', dataBase: 'Data base', capitalTotal: 'Capital total',
   saldoInicial: 'Saldo inicial', dataSaldo: 'Data do saldo', salario: 'Salário', taxaVip: 'Taxa VIP', teto: 'Teto da mora', tolerancia: 'Tolerância', limInad: 'Dias até inadimplente', mes: 'Mês', outros: 'Outros ativos', conta: 'Conta', contaDest: 'Para a conta', contaPes: 'Conta pessoal', contas: 'Contas', destino: 'Destino', origem: 'Origem do dinheiro', contaForca: 'Mexer no saldo mesmo com data anterior', mesRef1: 'Primeira fatura', cartoes: 'Cartões' };
-const HIGN = new Set(['criado', 'atualizado', 'importado', 'sitAnterior', 'renegPara', 'renegData', 'saldoTransferido', 'reneg', 'feriados', 'origem', 'detalhe']);
+const HIGN = new Set(['ajustes', 'ajEm', 'criado', 'atualizado', 'importado', 'sitAnterior', 'renegPara', 'renegData', 'saldoTransferido', 'reneg', 'feriados', 'origem', 'detalhe']);
 const HMONEY = new Set(['valor', 'parcela', 'amort', 'juros', 'meta', 'saldoBase', 'capitalTotal', 'saldoInicial', 'salario', 'teto', 'outros']);
 function hFmt(c, k, v) {
   if (v === null || v === undefined || v === '') return '—';
   if (k === 'atu' && Array.isArray(v)) { const u = v[v.length - 1]; return u ? `${v.length}× · última em ${dBR(u.data)}: ${R$(u.base)} → ${R$(u.total)}` : 'nenhuma'; }
+  if (k === 'plano' && Array.isArray(v)) return v.map(p => `${dBR(p.d)} ${R$(p.v)}`).join(' · ');
   if (k === 'moraModo') return v === 'fixo' ? 'R$ por dia' : '% ao dia';
   if (k === 'moraTaxa') return pct(v);
   if (k === 'moraDia' || k === 'moraLanc') return R$(v);
@@ -2139,6 +2227,8 @@ function hDesc(e) {
     const atuA = Array.isArray(a?.atu) ? a.atu.length : 0, atuD = Array.isArray(d?.atu) ? d.atu.length : 0, soAtu = op === 'update' && hMud(e).every(m => m.k === 'atu');
     if (op === 'add' && /restaurad/i.test(e.acao || '')) t = `Empréstimo restaurado · ${x.n || 1}× ${R$(x.parcela)}`;
     else if (soAtu && atuD > atuA) { const u = d.atu[atuD - 1]; t = `Débito atualizado: ${R$(u.base)} → ${R$(u.total)} · vence ${dBR(u.data)}`; }
+    else if (op === 'update' && (d?.ajustes?.length || 0) > (a?.ajustes?.length || 0)) { const u = d.ajustes[d.ajustes.length - 1]; t = `Cronograma ajustado: ${ajTxt(u.de)} → ${ajTxt(u.para)}`; }
+    else if (op === 'update' && (d?.ajustes?.length || 0) < (a?.ajustes?.length || 0)) t = 'Ajuste de cronograma desfeito';
     else if (soAtu && atuD < atuA) t = 'Atualização de débito desfeita';
     else if (op === 'add') t = x.reneg ? (x.reneg.tipo === 'renovacao' ? `Renovação: novo principal ${R$(x.valor)} · ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : (x.reneg.tipo === 'soma' ? `Soma de débitos: ${R$(x.parcela)} vence ${dBR(x.primeiroVenc)}` : x.reneg.modo === 'plano' ? `Acordo com datas livres: ${x.n} parcela${x.n > 1 ? 's' : ''} · total ${R$(x.reneg.total)} · 1º venc. ${dBR(x.primeiroVenc)}` : `Contrato de renegociação: ${x.n}× ${R$(x.parcela)}`)) : `Novo empréstimo de ${R$(x.valor)} · ${x.n || 1}× ${+x.parcela ? R$(x.parcela) : 'parcela calculada'}${x.origem === 'pessoal' ? ' · saiu de ' + ctNome('p', x.contaPes) + ' (pessoal)' : x.conta ? ' · saiu de ' + ctNome('e', x.conta) : ''}`;
     else if (op === 'delete') t = `Empréstimo excluído · ${x.n || 1}× ${R$(x.parcela)}`;
@@ -2405,7 +2495,7 @@ const num = v => v === '' || v == null ? 0 : +v;
 
 document.addEventListener('click', async e => {
   if (e.target.closest('a.wa')) return;
-  const t = e.target.closest('[data-imcad],[data-imovel],[data-new-im],[data-imedit],[data-impag],[data-imquit],[data-del-im],[data-venc],[data-vencreset],[data-close],[data-soma],[data-somasel],[data-somavenc],[data-somamodo],#somaGo,[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnemp],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnmodo],[data-rnpadd],[data-rnpdel],[data-rnplimpa],#rnLer,#rnGer,#rnCopy,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero],[data-neg]');
+  const t = e.target.closest('[data-aj],[data-ajundo],[data-imcad],[data-imovel],[data-new-im],[data-imedit],[data-impag],[data-imquit],[data-del-im],[data-venc],[data-vencreset],[data-close],[data-soma],[data-somasel],[data-somavenc],[data-somamodo],#somaGo,[data-htab],[data-new-cons],[data-cons],[data-cpag],[data-crj],[data-ccont],[data-crjundo],[data-ccontundo],[data-del-cons],[data-restemp],[data-lixeira],[data-filt],[data-new-emp],[data-new-cli],[data-new-mov],[data-pay],[data-emp],[data-cli],[data-mov],[data-edit-emp],[data-del-pag],[data-del-emp],[data-del-cli],[data-del-mov],[data-fill],#bkp,#bkpc,#calcMora,[data-new-fec],[data-fec],[data-del-fec],[data-outros],[data-pnew],[data-pl],[data-del-pl],[data-inv],[data-new-inv],[data-del-inv],[data-pcfg],[data-pmes],[data-paporte],[data-rncli],[data-rnemp],[data-rnsel],[data-rnclear],#rnCalc,#rnGo,[data-rnmodo],[data-rnpadd],[data-rnpdel],[data-rnplimpa],#rnLer,#rnGer,#rnCopy,[data-rnundo],[data-rntaxa],[data-hcat],[data-hist],[data-hdoc],[data-hcli],[data-hclear],#hcsv,#hcsvc,[data-pmesgo],[data-transf],[data-ctedit],[data-addct],[data-rmct],[data-ctmov],[data-go],[data-presgate],[data-rsgtudo],[data-compra],[data-fat],[data-fatdespagar],[data-addcart],[data-rmcart],[data-renovar],[data-renfill],[data-atu],[data-atumodo],[data-atuundo],[data-restore-ok],[data-zero],[data-neg]');
   if (e.target === $('#ov')) { close(); render.reopen = null; return; }
   if (!t) return; const d = t.dataset;
   if (d.close !== undefined) { close(); render.reopen = null; }
@@ -2525,7 +2615,9 @@ document.addEventListener('click', async e => {
   else if (d.delCli) { if (S.emp.some(L => L.cliente === d.delCli)) return toast('Exclua ou transfira os empréstimos antes.'); if (t.dataset.sure) { if (await W(() => col('clientes').doc(d.delCli).delete(), 'Cliente excluído')) { close(); render.reopen = null; } } else { t.dataset.sure = 1; t.textContent = 'Toque de novo para excluir'; } }
   else if (d.delMov) { if (await W(() => col('caixa').doc(d.delMov).delete(), 'Movimento excluído')) close(); }
   else if (d.emp) { const id = d.emp; render.reopen = () => sheetEmp(id); sheetEmp(id); }
-  else if (d.venc) { const [id, k] = d.venc.split(':'); render.reopen = null; sheetVenc(id, +k); }
+  else if (d.venc) { const [id, k] = d.venc.split(':'); render.reopen = null; if (R(id)?.rot) sheetVenc(id, +k); else sheetAjuste(id, +k); }
+  else if (d.aj) { render.reopen = null; sheetAjuste(d.aj); }
+  else if (d.ajundo) { if (t.dataset.sure) await ajDesfazer(d.ajundo); else { t.dataset.sure = 1; t.textContent = 'Toque de novo para desfazer'; } }
   else if (d.vencreset) { const [id, k] = d.vencreset.split(':'), L = S.emp.find(x => x.id === id); if (!L) return; const v = { ...(L.vencs || {}) }; delete v[k];
     if (await salvarVencs(L, v, 'Vencimento original restaurado')) { render.reopen = () => sheetEmp(id); sheetEmp(id); } }
   else if (d.cli) { const id = d.cli; render.reopen = null; sheetCli(id); }
@@ -2584,7 +2676,7 @@ document.addEventListener('submit', async e => {
     const L = S.emp.find(x => x.id === f.dataset.eid); if (!L) return close(); const k = +f.dataset.k, r = R(L.id), nova = g('venc'); if (!nova) return toast('Informe a data.');
     const a = r.sched[k], n = P(nova), porMes = n.getUTCDate() === a.getUTCDate(), mD = (n.getUTCFullYear() - a.getUTCFullYear()) * 12 + n.getUTCMonth() - a.getUTCMonth(), dd = diff(n, a);
     const v = { ...(L.vencs || {}) }; v[k] = nova;
-    if (f.elements.seg?.checked) for (let i = k + 1; i < r.n; i++) v[i] = ISO(porMes ? addM(r.sched[i], mD) : addD(r.sched[i], dd));
+    const lim = r.rot ? r.sched.length : r.n; if (f.elements.seg?.checked || (r.rot && k + 1 < lim && n > r.sched[k + 1])) for (let i = k + 1; i < lim; i++) v[i] = ISO(porMes ? addM(r.sched[i], mD) : addD(r.sched[i], dd));
     if (await salvarVencs(L, v, 'Vencimento alterado')) { render.reopen = () => sheetEmp(L.id); sheetEmp(L.id); }
   } else if (f.id === 'fren') {
     const L = S.emp.find(e => e.id === f.dataset.eid), r = R(L.id), X = num(g('valor')), mora = num(g('mora')), x = renCalc(L, r, X), taxa = num(g('taxa')) / 100, venc = g('venc'), base = f.dataset.base, data = g('data');
